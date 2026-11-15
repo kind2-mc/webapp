@@ -1,0 +1,290 @@
+<div
+  class="shell"
+  [attr.data-layout]="layout()"
+  [class.sidebar-open]="sidebarOpen()"
+  [class.panel-max]="panelMaximized()"
+>
+  <header class="topbar">
+    <button
+      type="button"
+      class="icon-btn"
+      aria-controls="examples"
+      [attr.aria-expanded]="sidebarOpen()"
+      [attr.aria-label]="sidebarOpen() ? 'Hide the examples' : 'Show the examples'"
+      title="Examples"
+      (click)="toggleSidebar()"
+    >
+      <i class="codicon codicon-layout-sidebar-left" aria-hidden="true"></i>
+    </button>
+
+    <a
+      class="brand"
+      href="https://kind2-mc.github.io/kind2/"
+      target="_blank"
+      rel="noopener"
+      title="Kind 2 website"
+    >
+      <img src="favicon.png" width="22" height="24" alt="" />
+      <span>Kind 2</span>
+    </a>
+    <span class="file" [title]="ws.fileName()">{{ ws.fileName() }}</span>
+
+    <span class="spacer"></span>
+
+    <div class="file-actions">
+      <button
+        type="button"
+        class="icon-btn"
+        title="Open a Lustre file"
+        aria-label="Open a Lustre file"
+        (click)="file.click()"
+      >
+        <i class="codicon codicon-folder-opened" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        title="Download the program"
+        aria-label="Download the program"
+        (click)="ws.download()"
+      >
+        <i class="codicon codicon-desktop-download" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        title="Copy a link to this program"
+        aria-label="Copy a link to this program"
+        (click)="ws.share()"
+      >
+        <i class="codicon codicon-link" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        [title]="
+          themes.theme() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'
+        "
+        [attr.aria-label]="
+          themes.theme() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'
+        "
+        (click)="themes.toggle()"
+      >
+        <i class="codicon codicon-color-mode" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      class="btn simulate"
+      title="Simulate the main node"
+      (click)="ws.simulate()"
+    >
+      <i class="codicon codicon-pulse" aria-hidden="true"></i>
+      <span>Simulate</span>
+    </button>
+    <button
+      type="button"
+      class="btn check"
+      [class.btn-primary]="!running()"
+      [class.btn-danger]="running()"
+      [title]="running() ? 'Stop the check' : 'Check the properties (Ctrl/⌘ + Enter)'"
+      (click)="ws.toggleCheck()"
+    >
+      <i
+        class="codicon"
+        [class.codicon-play]="!running()"
+        [class.codicon-debug-stop]="running()"
+        aria-hidden="true"
+      ></i>
+      <span>{{ running() ? 'Cancel' : 'Check' }}</span>
+    </button>
+
+    <div class="more">
+      <button
+        type="button"
+        class="icon-btn"
+        aria-haspopup="menu"
+        aria-label="More actions"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="toggleMenu($event)"
+      >
+        <i class="codicon codicon-kebab-vertical" aria-hidden="true"></i>
+      </button>
+      @if (menuOpen()) {
+        <div class="menu" role="menu">
+          <button type="button" role="menuitem" (click)="file.click()">
+            <i class="codicon codicon-folder-opened" aria-hidden="true"></i> Open a file…
+          </button>
+          <button type="button" role="menuitem" (click)="ws.download()">
+            <i class="codicon codicon-desktop-download" aria-hidden="true"></i> Download
+          </button>
+          <button type="button" role="menuitem" (click)="ws.share()">
+            <i class="codicon codicon-link" aria-hidden="true"></i> Copy link
+          </button>
+          <button type="button" role="menuitem" (click)="themes.toggle()">
+            <i class="codicon codicon-color-mode" aria-hidden="true"></i>
+            {{ themes.theme() === 'dark' ? 'Light theme' : 'Dark theme' }}
+          </button>
+          <a
+            role="menuitem"
+            href="https://kind2-mc.github.io/kind2/"
+            target="_blank"
+            rel="noopener"
+          >
+            <i class="codicon codicon-book" aria-hidden="true"></i> Kind 2 documentation
+          </a>
+        </div>
+      }
+    </div>
+
+    <input #file type="file" accept=".lus,.txt,text/plain" hidden (change)="onFileChosen($event)" />
+  </header>
+
+  <div class="body">
+    <aside id="examples" class="sidebar" [attr.inert]="sidebarOpen() ? null : ''">
+      <app-examples-panel (picked)="onExamplePicked()" />
+    </aside>
+    <div class="backdrop" (click)="toggleSidebar()"></div>
+
+    <main #workspace class="workspace">
+      <section class="editor-pane" aria-label="Editor">
+        <app-code-editor
+          [value]="ws.code()"
+          [markers]="ws.markers()"
+          [logs]="ws.logs()"
+          [dark]="themes.theme() === 'dark'"
+          [reveal]="ws.reveal()"
+          (valueChange)="ws.edit($event)"
+          (markerClick)="onMarkerClick($event)"
+          (submit)="ws.toggleCheck()"
+          (cursorChange)="cursor.set($event)"
+        />
+        @if (ws.loadingDocument()) {
+          <div class="veil"><span class="spinner"></span> Loading…</div>
+        }
+      </section>
+
+      <div
+        class="splitter"
+        role="separator"
+        tabindex="0"
+        aria-label="Resize the results panel"
+        [attr.aria-orientation]="layout() === 'side' ? 'vertical' : 'horizontal'"
+        (pointerdown)="onSplitterDown($event)"
+        (keydown)="onSplitterKey($event)"
+      ></div>
+
+      <section class="panel" aria-label="Results" [style.--panel-size.px]="panelSize()">
+        <div class="tabs">
+          <div class="tablist" role="tablist" (keydown)="onTabKey($event)">
+            @for (tab of tabs; track tab.id) {
+              <button
+                type="button"
+                role="tab"
+                class="tab"
+                [id]="'tab-' + tab.id"
+                [attr.aria-selected]="ws.activeTab() === tab.id"
+                [attr.tabindex]="ws.activeTab() === tab.id ? 0 : -1"
+                aria-controls="tabpanel"
+                (click)="selectTab(tab.id)"
+              >
+                <i class="codicon {{ tab.icon }}" aria-hidden="true"></i>
+                <span>{{ tab.label }}</span>
+                @if (badge(tab.id); as b) {
+                  <span class="badge" [attr.data-kind]="b.kind">{{ b.text }}</span>
+                }
+              </button>
+            }
+          </div>
+          @if (!narrow()) {
+            <button
+              type="button"
+              class="icon-btn"
+              [title]="
+                layout() === 'side'
+                  ? 'Move the panel below the editor'
+                  : 'Move the panel beside the editor'
+              "
+              [attr.aria-label]="
+                layout() === 'side'
+                  ? 'Move the panel below the editor'
+                  : 'Move the panel beside the editor'
+              "
+              (click)="toggleLayout()"
+            >
+              <i
+                class="codicon"
+                [class.codicon-layout-panel]="layout() === 'side'"
+                [class.codicon-layout-sidebar-right]="layout() === 'bottom'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          }
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-pressed]="panelMaximized()"
+            [title]="panelMaximized() ? 'Show the editor' : 'Maximize the panel'"
+            [attr.aria-label]="panelMaximized() ? 'Show the editor' : 'Maximize the panel'"
+            (click)="toggleMaximized()"
+          >
+            <i
+              class="codicon"
+              [class.codicon-screen-full]="!panelMaximized()"
+              [class.codicon-screen-normal]="panelMaximized()"
+              aria-hidden="true"
+            ></i>
+          </button>
+        </div>
+
+        <div
+          id="tabpanel"
+          class="tabpanel"
+          role="tabpanel"
+          [attr.aria-labelledby]="'tab-' + ws.activeTab()"
+        >
+          @switch (ws.activeTab()) {
+            @case ('results') {
+              <app-results-panel />
+            }
+            @case ('simulation') {
+              <app-simulation-panel />
+            }
+            @case ('log') {
+              <app-log-panel />
+            }
+            @case ('options') {
+              <app-options-panel />
+            }
+          }
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="statusbar">
+    <span class="status" role="status">
+      <app-state-icon [state]="statusIcon()" />
+      <span>{{ statusText() }}</span>
+    </span>
+    <span class="spacer"></span>
+    <span class="position">Ln {{ cursor().line }}, Col {{ cursor().column }}</span>
+    @if (ws.kindVersion(); as version) {
+      <span title="Version of Kind 2 on the server">Kind 2 {{ version }}</span>
+    }
+  </footer>
+
+  @if (ws.toast(); as toast) {
+    <div
+      class="toast"
+      [attr.data-kind]="toast.kind"
+      [attr.role]="toast.kind === 'error' ? 'alert' : 'status'"
+    >
+      <span>{{ toast.text }}</span>
+      <button type="button" class="icon-btn" aria-label="Dismiss" (click)="ws.dismissToast()">
+        <i class="codicon codicon-close" aria-hidden="true"></i>
+      </button>
+    </div>
+  }
+</div>

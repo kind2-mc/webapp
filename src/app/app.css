@@ -1,0 +1,452 @@
+:host {
+  display: block;
+  height: 100dvh;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* --- Header ----------------------------------------------------------------- */
+
+.topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand:hover {
+  background: var(--surface-2);
+}
+
+.file {
+  min-width: 0;
+  margin-left: 4px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-actions {
+  display: flex;
+  gap: 2px;
+  margin-right: 6px;
+}
+
+.more {
+  position: relative;
+  display: none;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+}
+
+.menu > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-height);
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+
+.menu > *:hover,
+.menu > *:focus-visible {
+  background: var(--surface-2);
+}
+
+.menu .codicon {
+  color: var(--text-muted);
+}
+
+/* --- Body ------------------------------------------------------------------- */
+
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  flex: none;
+  width: 0;
+  overflow: hidden;
+  border-right: 0 solid var(--border);
+  background: var(--surface-1);
+}
+
+.sidebar-open .sidebar {
+  width: 232px;
+  border-right-width: 1px;
+}
+
+.backdrop {
+  display: none;
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-pane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--editor-bg);
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--editor-bg) 75%, transparent);
+  color: var(--text-muted);
+}
+
+/* The border between the editor and the panel; drag it to resize. */
+.splitter {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  background: var(--border);
+  touch-action: none;
+}
+
+.splitter::after {
+  /* A wider invisible area that is easy to grab. */
+  content: '';
+  position: absolute;
+}
+
+.splitter:hover,
+.splitter:focus-visible,
+.splitter:active {
+  outline: none;
+  background: var(--accent);
+}
+
+.panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-0);
+  container: panel / inline-size;
+}
+
+/* Panel beside the editor. */
+[data-layout='side'] .splitter {
+  width: 1px;
+  cursor: col-resize;
+}
+
+[data-layout='side'] .splitter::after {
+  inset: 0 -4px;
+}
+
+[data-layout='side'] .panel {
+  width: var(--panel-size);
+  max-width: calc(100% - 200px);
+}
+
+/* Panel below the editor. */
+[data-layout='bottom'] .workspace {
+  flex-direction: column;
+}
+
+[data-layout='bottom'] .splitter {
+  height: 1px;
+  cursor: row-resize;
+}
+
+[data-layout='bottom'] .splitter::after {
+  inset: -5px 0;
+}
+
+[data-layout='bottom'] .panel {
+  height: var(--panel-size);
+  max-height: calc(100% - 80px);
+}
+
+.panel-max .editor-pane,
+.panel-max .splitter {
+  display: none;
+}
+
+.panel-max .panel {
+  flex: 1;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+}
+
+/* --- Tabs ------------------------------------------------------------------- */
+
+.tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-right: 4px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.tablist {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--text);
+}
+
+.tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--surface-3);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.badge[data-kind='failed'] {
+  background: var(--failed);
+  color: #ffffff;
+}
+
+.badge[data-kind='warning'] {
+  background: var(--unknown-soft);
+  color: var(--unknown);
+}
+
+.tabpanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* --- Status bar ------------------------------------------------------------- */
+
+.statusbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  height: 26px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.status app-state-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.status span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Toast ------------------------------------------------------------------ */
+
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 40px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+
+.toast[data-kind='error'] {
+  border-left-color: var(--failed);
+}
+
+/* --- Narrow screens --------------------------------------------------------- */
+
+@media (max-width: 899px) {
+  /* The examples slide over the editor. */
+  .sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: min(300px, 86vw);
+    border-right-width: 1px;
+    box-shadow: var(--shadow);
+    translate: -105% 0;
+    transition: translate 0.18s ease;
+  }
+
+  .sidebar-open .sidebar {
+    width: min(300px, 86vw);
+    translate: 0 0;
+  }
+
+  .sidebar-open .backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    display: block;
+    background: rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (max-width: 639px) {
+  .topbar {
+    gap: 4px;
+    padding: 0 6px;
+  }
+
+  /* File actions move into the "more" menu. */
+  .file-actions {
+    display: none;
+  }
+
+  .more {
+    display: block;
+  }
+
+  .file {
+    display: none;
+  }
+
+  .btn.simulate,
+  .btn.check {
+    padding: 0 10px;
+  }
+
+  .position {
+    display: none;
+  }
+
+  .tab {
+    padding: 0 9px;
+  }
+}
+
+@media (max-width: 400px) {
+  .btn.simulate span {
+    display: none;
+  }
+
+  .tab .codicon {
+    display: none;
+  }
+}

@@ -1,0 +1,343 @@
+/*
+ * Design tokens and the few styles shared by every component.
+ * The theme is chosen by `data-theme` on <html> (see core/theme.ts).
+ */
+
+:root {
+  color-scheme: light;
+
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    ui-monospace, 'SF Mono', SFMono-Regular, 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas,
+    monospace;
+  --editor-font-size: 13.5px;
+  --control-height: 32px;
+  --radius: 6px;
+
+  /* Surfaces, from the editor (0) to the most recessed chrome (3). */
+  --surface-0: #ffffff;
+  --surface-1: #f6f7f9;
+  --surface-2: #eceef2;
+  --surface-3: #dfe3e8;
+  --surface-raised: #ffffff;
+  --border: #dde1e6;
+  --border-strong: #c3c9d1;
+  --shadow: 0 8px 28px rgba(27, 31, 36, 0.16);
+
+  --text: #1b1f24;
+  --text-muted: #57606a;
+  --text-faint: #8b949e;
+
+  --accent: #0969da;
+  --accent-hover: #0757b8;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(9, 105, 218, 0.1);
+
+  /* The green of the Kind 2 logo, darkened until white text is readable on it. */
+  --primary: #2b7a33;
+  --primary-hover: #236829;
+  --primary-fg: #ffffff;
+
+  --passed: #2a8a3e;
+  --failed: #cf222e;
+  --unknown: #9a6700;
+  --running: #bc4c00;
+  --passed-soft: rgba(42, 138, 62, 0.12);
+  --failed-soft: rgba(207, 34, 46, 0.1);
+  --unknown-soft: rgba(154, 103, 0, 0.13);
+
+  --editor-bg: var(--surface-0);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface-0: #1e1f22;
+  --surface-1: #25262b;
+  --surface-2: #2e3036;
+  --surface-3: #3a3d45;
+  --surface-raised: #2b2d33;
+  --border: #383b42;
+  --border-strong: #4d515a;
+  --shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+
+  --text: #e4e6ea;
+  --text-muted: #a7adb8;
+  --text-faint: #767c87;
+
+  --accent: #58a6ff;
+  --accent-hover: #79b8ff;
+  --accent-fg: #0b1526;
+  --accent-soft: rgba(88, 166, 255, 0.14);
+
+  --primary: #2e8b3a;
+  --primary-hover: #379c44;
+  --primary-fg: #ffffff;
+
+  /* Result colors of VS Code's dark theme, as in the Kind 2 extension. */
+  --passed: #73c991;
+  --failed: #f2686b;
+  --unknown: #d7ad1b;
+  --running: #f0934a;
+  --passed-soft: rgba(115, 201, 145, 0.14);
+  --failed-soft: rgba(242, 104, 107, 0.14);
+  --unknown-soft: rgba(215, 173, 27, 0.14);
+}
+
+@media (pointer: coarse) {
+  :root {
+    /* Comfortable touch targets. */
+    --control-height: 40px;
+    --editor-font-size: 14px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--surface-1);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.codicon {
+  /* The icon font centers its glyphs in a 16px box. */
+  flex: none;
+}
+
+/* --- Buttons ---------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-0);
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-danger {
+  border-color: transparent;
+  background: var(--failed);
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--failed);
+  filter: brightness(0.92);
+}
+
+.btn-small {
+  height: calc(var(--control-height) - 6px);
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.icon-btn:hover:not(:disabled),
+.icon-btn[aria-pressed='true'],
+.icon-btn[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* --- Form controls ---------------------------------------------------------- */
+
+.input,
+.select {
+  height: var(--control-height);
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-0);
+  min-width: 0;
+}
+
+.input:focus-visible,
+.select:focus-visible {
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* --- Messages --------------------------------------------------------------- */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.notice-error {
+  border-color: color-mix(in srgb, var(--failed) 35%, transparent);
+  background: var(--failed-soft);
+}
+
+.notice-warning {
+  border-color: color-mix(in srgb, var(--unknown) 35%, transparent);
+  background: var(--unknown-soft);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.empty .codicon {
+  font-size: 28px;
+  color: var(--text-faint);
+}
+
+.empty p {
+  max-width: 34ch;
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface-0);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thin scrollbars that follow the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}

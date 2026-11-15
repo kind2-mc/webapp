@@ -1,0 +1,86 @@
+@for (node of nodes(); track $index; let n = $index) {
+  <section class="node" [style.--signal-chars]="signalChars()">
+    <h3>
+      <i class="codicon codicon-symbol-method" aria-hidden="true"></i>
+      {{ node.name }}
+      @if (node.depth > 0) {
+        <span class="called">called node</span>
+      }
+    </h3>
+    <table [class.outdated]="outdated()">
+      <thead>
+        <tr>
+          <th scope="col" class="signal">Step</th>
+          @for (step of steps(); track step) {
+            <th scope="col">{{ step }}</th>
+          }
+          <th class="fill" aria-hidden="true"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (stream of node.streams; track stream.name; let s = $index) {
+          <tr [attr.data-kind]="stream.kind">
+            <th scope="row" class="signal">
+              <span class="signal-box">
+                <i
+                  class="codicon {{ kindIcon(stream.kind) }}"
+                  [title]="stream.kind"
+                  aria-hidden="true"
+                ></i>
+                <span class="signal-name">{{ stream.name }}</span>
+                <span class="signal-type">{{ typeLabel(stream) }}</span>
+              </span>
+            </th>
+            @for (value of stream.values; track $index; let step = $index) {
+              <td>
+                @if (canEdit(node, stream)) {
+                  @if (stream.type === 'bool') {
+                    <input
+                      type="checkbox"
+                      [checked]="value === 'true'"
+                      [attr.aria-label]="stream.name + ' at step ' + step"
+                      (change)="change(n, s, step, $any($event.target).checked ? 'true' : 'false')"
+                    />
+                  } @else if (stream.options) {
+                    <select
+                      class="cell"
+                      [attr.aria-label]="stream.name + ' at step ' + step"
+                      (change)="change(n, s, step, $any($event.target).value)"
+                    >
+                      @for (option of stream.options; track option) {
+                        <option [value]="option" [selected]="option === value">{{ option }}</option>
+                      }
+                    </select>
+                  } @else {
+                    <input
+                      class="cell"
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      [attr.inputmode]="inputMode(stream)"
+                      [value]="value"
+                      [class.invalid]="isInvalid(stream, value)"
+                      [attr.aria-invalid]="isInvalid(stream, value)"
+                      [attr.aria-label]="stream.name + ' at step ' + step"
+                      (input)="change(n, s, step, $any($event.target).value.trim())"
+                      (keydown.enter)="submit.emit()"
+                    />
+                  }
+                } @else if (stream.type === 'array') {
+                  <span class="value none" title="The server does not report array values"
+                    >array</span
+                  >
+                } @else if (value === '') {
+                  <span class="value none">–</span>
+                } @else {
+                  <span class="value" [attr.data-value]="value">{{ value }}</span>
+                }
+              </td>
+            }
+            <td class="fill" aria-hidden="true"></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}

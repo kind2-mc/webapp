@@ -1,0 +1,114 @@
+@if (ws.trace(); as property) {
+  <div class="bar counterexample">
+    <app-state-icon state="failed" />
+    <div class="bar-text">
+      <strong>Counterexample</strong>
+      <span class="mono">{{ property.name }}</span>
+      <span class="muted">{{ traceSteps() }} {{ traceSteps() === 1 ? 'step' : 'steps' }}</span>
+    </div>
+    <button
+      type="button"
+      class="btn btn-small"
+      title="Copy this trace to the simulator, where its inputs can be changed"
+      (click)="ws.editCounterexample()"
+    >
+      <i class="codicon codicon-edit" aria-hidden="true"></i>
+      Edit inputs
+    </button>
+    <button
+      type="button"
+      class="icon-btn"
+      aria-label="Close the counterexample"
+      (click)="ws.closeCounterexample()"
+    >
+      <i class="codicon codicon-close" aria-hidden="true"></i>
+    </button>
+  </div>
+  <app-trace-table [nodes]="property.trace ?? []" />
+} @else {
+  @let status = ws.simStatus();
+  @if (ws.simNodes().length > 0) {
+    <div class="bar">
+      <label class="steps">
+        Steps
+        <input
+          class="input"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="200"
+          [value]="ws.simSteps()"
+          (change)="onSteps($event)"
+        />
+      </label>
+      <button
+        type="button"
+        class="btn btn-small btn-primary"
+        [disabled]="status !== 'ready'"
+        (click)="ws.runSimulation()"
+      >
+        <i class="codicon codicon-play" aria-hidden="true"></i>
+        Run
+      </button>
+      <button
+        type="button"
+        class="btn btn-small"
+        [disabled]="status !== 'ready'"
+        (click)="ws.resetSimulation()"
+      >
+        <i class="codicon codicon-discard" aria-hidden="true"></i>
+        Reset
+      </button>
+      @if (status === 'running' || status === 'loading') {
+        <span class="spinner" role="status" aria-label="Kind 2 is working"></span>
+      }
+    </div>
+  }
+
+  @if (ws.simCodeChanged() && status !== 'loading') {
+    <div class="notice notice-warning">
+      <span>The program changed since these signals were loaded.</span>
+      <button type="button" class="link" (click)="ws.loadSignals()">Reload signals</button>
+    </div>
+  }
+  @if (ws.simError(); as error) {
+    <div class="notice notice-error" role="alert">
+      <app-state-icon state="errored" />
+      <span class="mono">{{ error }}</span>
+    </div>
+  }
+
+  @if (ws.simNodes().length > 0) {
+    @if (!hasInputs()) {
+      <div class="notice">
+        The main node has no inputs, so there is nothing to set before running.
+      </div>
+    }
+    <app-trace-table
+      [nodes]="ws.simNodes()"
+      [editable]="true"
+      [outdated]="ws.simOutdated()"
+      (edit)="onEdit($event)"
+      (submit)="ws.runSimulation()"
+    />
+    <p class="legend">
+      <span><i class="codicon codicon-sign-in input" aria-hidden="true"></i> input</span>
+      <span><i class="codicon codicon-sign-out output" aria-hidden="true"></i> output</span>
+      <span><i class="codicon codicon-location" aria-hidden="true"></i> local</span>
+    </p>
+  } @else if (status === 'loading') {
+    <div class="empty">
+      <span class="spinner"></span>
+      <p>Loading the signals of the main node…</p>
+    </div>
+  } @else {
+    <div class="empty">
+      <i class="codicon codicon-pulse" aria-hidden="true"></i>
+      <p>Run the main node step by step: choose its inputs and let Kind 2 compute the outputs.</p>
+      <button type="button" class="btn" (click)="ws.simulate()">
+        <i class="codicon codicon-pulse" aria-hidden="true"></i>
+        Simulate
+      </button>
+    </div>
+  }
+}

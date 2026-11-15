@@ -1,0 +1,197 @@
+:host {
+  display: block;
+  /* All the nodes scroll together, so that their steps stay aligned. */
+  overflow-x: auto;
+}
+
+.node {
+  width: max-content;
+  min-width: 100%;
+  margin: 0 0 14px;
+}
+
+h3 {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 0;
+  padding: 10px 12px 6px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+h3 .codicon {
+  color: var(--text-muted);
+}
+
+.called {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+table {
+  width: 100%;
+  border-block: 1px solid var(--border);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+th,
+td {
+  height: 32px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  white-space: nowrap;
+}
+
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+thead th {
+  background: var(--surface-1);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+td {
+  min-width: 56px;
+  font-family: var(--font-mono);
+}
+
+/* Takes the space left over, so that the step columns keep a steady width. */
+.fill {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+/* The names stay in view while the steps scroll. */
+.signal {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  /* Wide enough for the longest name: about 0.62em per monospace character. */
+  width: calc(var(--signal-chars) * 0.62em + 52px);
+  min-width: calc(var(--signal-chars) * 0.62em + 52px);
+  max-width: 48vw;
+  padding-left: 12px;
+  border-right: 1px solid var(--border);
+  background: var(--surface-0);
+  font-weight: 500;
+  text-align: left;
+}
+
+thead .signal {
+  background: var(--surface-1);
+}
+
+.signal-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.signal-name {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+}
+
+.signal-type {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+tr[data-kind='input'] .codicon {
+  color: var(--accent);
+}
+
+tr[data-kind='output'] .codicon {
+  color: var(--passed);
+}
+
+tr[data-kind='local'] .codicon,
+tr[data-kind='ghost'] .codicon {
+  color: var(--text-faint);
+}
+
+tbody tr:hover > * {
+  background: var(--surface-1);
+}
+
+.cell {
+  width: 100%;
+  min-width: 44px;
+  max-width: 120px;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-0);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+input.cell {
+  /* Grow with the content where the browser supports it. */
+  field-sizing: content;
+}
+
+.cell:focus-visible {
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+.cell.invalid {
+  border-color: var(--failed);
+  background: var(--failed-soft);
+}
+
+.value[data-value='true'] {
+  color: var(--passed);
+  font-weight: 650;
+}
+
+.value[data-value='false'] {
+  color: var(--text-faint);
+}
+
+.value.none {
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+}
+
+.outdated .value {
+  opacity: 0.45;
+}
+
+@media (pointer: coarse) {
+  th,
+  td {
+    height: 40px;
+  }
+  .cell {
+    height: 32px;
+  }
+  input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+}

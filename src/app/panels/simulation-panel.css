@@ -1,0 +1,69 @@
+:host {
+  display: block;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-0);
+}
+
+.bar.counterexample {
+  background: color-mix(in srgb, var(--failed) 8%, var(--surface-0));
+}
+
+.bar-text {
+  display: flex;
+  flex: 1 1 160px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.steps .input {
+  width: 68px;
+  height: calc(var(--control-height) - 6px);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0 12px 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend .input {
+  color: var(--accent);
+}
+
+.legend .output {
+  color: var(--passed);
+}

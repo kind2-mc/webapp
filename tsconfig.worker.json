@@ -1,0 +1,9 @@
+/* TypeScript configuration for web workers (the Monaco editor worker). */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2022", "webworker"],
+    "types": []
+  },
+  "include": ["src/**/*.worker.ts"]
+}

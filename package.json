@@ -1,0 +1,39 @@
+{
+  "name": "kind2-webclient",
+  "version": "2.0.0",
+  "description": "Web client for the Kind 2 model checker",
+  "repository": "https://github.com/kind2-mc/kind2-webclient",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "backend": "scripts/backend.sh",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "e2e": "playwright test"
+  },
+  "private": true,
+  "packageManager": "npm@11.19.0",
+  "dependencies": {
+    "@angular/common": "^22.2.0",
+    "@angular/compiler": "^22.2.0",
+    "@angular/core": "^22.2.0",
+    "@angular/platform-browser": "^22.2.0",
+    "@vscode/codicons": "0.0.46-24",
+    "monaco-editor": "0.58.0-dev-20261111",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.3.2"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.2.7",
+    "@angular/cli": "^22.2.7",
+    "@angular/compiler-cli": "^22.2.0",
+    "@playwright/test": "^1.65.1",
+    "jsdom": "^30.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}
