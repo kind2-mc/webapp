@@ -14,37 +14,43 @@ import {
 } from '@angular/core';
 import type * as Monaco from 'monaco-editor/editor';
 
-import { LineMarker, LogEntry } from '../core/results';
-import { IconName, iconSvg } from '../ui/state-icons';
+import { Problem } from '../core/kind2';
+import { LspDocumentSymbol, LspLocation } from '../core/lsp/protocol';
+import { LineMarker } from '../core/model';
+import { IconName, TONE_COLORS, Tone, iconSvg } from '../ui/state-icons';
+import { iconOf } from '../ui/state-icons';
+import { Lens, editorBridge } from './editor-bridge';
 import { escapeMarkdown } from './lustre-scopes';
 import { loadMonaco } from './monaco-loader';
 import { DARK_THEME, LIGHT_THEME, LUSTRE } from './names';
-
-/** Icon and color of each kind of result in the glyph margin. */
-const GLYPHS: Record<LineMarker['kind'], { icon: IconName; color: string }> = {
-  passed: { icon: 'passed', color: 'var(--passed)' },
-  failed: { icon: 'failed', color: 'var(--failed)' },
-  unknown: { icon: 'unknown', color: 'var(--unknown)' },
-  error: { icon: 'errored', color: 'var(--failed)' },
-  warning: { icon: 'warning', color: 'var(--unknown)' },
-};
 
 /** Monaco draws the glyph margin itself, so its icons are styled globally. */
 function installGlyphStyles(): void {
   if (document.getElementById('kind-glyph-styles')) {
     return;
   }
-  const rules = Object.entries(GLYPHS).map(([kind, glyph]) => {
-    const image = `url("data:image/svg+xml,${encodeURIComponent(iconSvg(glyph.icon))}")`;
-    return `.kind-glyph-${kind}{background-color:${glyph.color};-webkit-mask-image:${image};mask-image:${image}}`;
-  });
+  const icons: IconName[] = [
+    'passed',
+    'failed',
+    'unknown',
+    'running',
+    'pending',
+    'errored',
+    'stopped',
+    'arrow',
+  ];
+  const tones = Object.keys(TONE_COLORS) as Tone[];
   const style = document.createElement('style');
   style.id = 'kind-glyph-styles';
   style.textContent = [
     '.kind-glyph{-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;' +
       '-webkit-mask-position:center;mask-position:center;-webkit-mask-size:16px 16px;mask-size:16px 16px}',
     '.kind-glyph-action{cursor:pointer}',
-    ...rules,
+    ...icons.map((icon) => {
+      const image = `url("data:image/svg+xml,${encodeURIComponent(iconSvg(icon))}")`;
+      return `.kind-glyph-icon-${icon}{-webkit-mask-image:${image};mask-image:${image}}`;
+    }),
+    ...tones.map((tone) => `.kind-glyph-tone-${tone}{background-color:${TONE_COLORS[tone]}}`),
   ].join('\n');
   document.head.appendChild(style);
 }
@@ -94,16 +100,24 @@ function installGlyphStyles(): void {
 })
 export class CodeEditor {
   readonly value = input('');
-  /** Icons for the glyph margin. */
+  /** Result icons for the glyph margin. */
   readonly markers = input<LineMarker[]>([]);
-  /** Messages to underline in the text. */
-  readonly logs = input<LogEntry[]>([]);
+  /** Messages of Kind 2 to underline in the text. */
+  readonly problems = input<Problem[]>([]);
+  /** Actions shown above lines, like the code lenses of VS Code. */
+  readonly lenses = input<Lens[]>([]);
+  /** Gives the declarations of the program, for the outline. */
+  readonly symbols = input<(() => Promise<LspDocumentSymbol[]>) | null>(null);
+  /** Gives where the name at a 1-based position is declared. */
+  readonly definition = input<((line: number, column: number) => Promise<LspLocation[]>) | null>(
+    null,
+  );
   readonly dark = input(false);
   /** Position to scroll to; `seq` distinguishes two requests for the same position. */
   readonly reveal = input<{ line: number; column: number; seq: number } | null>(null);
 
   readonly valueChange = output<string>();
-  /** A glyph with a counterexample was clicked. */
+  /** A glyph that has a trace was clicked. */
   readonly markerClick = output<LineMarker>();
   /** Ctrl+Enter or Cmd+Enter. */
   readonly submit = output<void>();
@@ -126,6 +140,8 @@ export class CodeEditor {
     afterNextRender(() => void this.create());
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
+      editorBridge.lenses = [];
+      editorBridge.symbols = editorBridge.definition = null;
       if (this.ready()) {
         this.editor.getModel()?.dispose();
         this.editor.dispose();
@@ -151,9 +167,18 @@ export class CodeEditor {
     });
 
     effect(() => {
-      const logs = this.logs();
+      const problems = this.problems();
       if (this.ready()) {
-        this.showLogs(logs);
+        this.showProblems(problems);
+      }
+    });
+
+    effect(() => {
+      editorBridge.lenses = this.lenses();
+      editorBridge.symbols = this.symbols();
+      editorBridge.definition = this.definition();
+      if (this.ready()) {
+        editorBridge.lensesChanged();
       }
     });
 
@@ -238,7 +263,7 @@ export class CodeEditor {
       }
       const line = event.target.position.lineNumber;
       const index = this.glyphs.getRanges().findIndex((range) => range.startLineNumber === line);
-      if (index >= 0 && this.shown[index].propertyId) {
+      if (index >= 0 && this.shown[index].trace) {
         this.markerClick.emit(this.shown[index]);
       }
     });
@@ -253,53 +278,52 @@ export class CodeEditor {
     this.shown = markers.filter((marker) => marker.line >= 1 && marker.line <= lines);
     this.glyphs.set(
       this.shown.map((marker) => {
-        const failed = marker.kind === 'failed' || marker.kind === 'error';
-        const title = marker.propertyId
-          ? `${marker.title}\nClick the icon to show the counterexample.`
+        const { icon, tone } = iconOf(marker.state);
+        const title = marker.trace
+          ? `${marker.title}\nClick the icon to show the trace.`
           : marker.title;
         return {
           range: new monaco.Range(marker.line, 1, marker.line, 1),
           options: {
             glyphMarginClassName:
-              `kind-glyph kind-glyph-${marker.kind}` +
-              (marker.propertyId ? ' kind-glyph-action' : ''),
+              `kind-glyph kind-glyph-icon-${icon} kind-glyph-tone-${tone}` +
+              (marker.trace ? ' kind-glyph-action' : ''),
             glyphMarginHoverMessage: { value: escapeMarkdown(title) },
             stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
             // Failures also show in the scroll bar.
-            overviewRuler: failed
-              ? { color: '#f14c4c', position: monaco.editor.OverviewRulerLane.Left }
-              : undefined,
+            overviewRuler:
+              tone === 'failed'
+                ? { color: '#f14c4c', position: monaco.editor.OverviewRulerLane.Left }
+                : undefined,
           },
         };
       }),
     );
   }
 
-  private showLogs(logs: LogEntry[]): void {
+  private showProblems(problems: Problem[]): void {
     const monaco = this.monaco;
     const model = this.editor.getModel()!;
-    const problems: Monaco.editor.IMarkerData[] = [];
-    for (const log of logs) {
-      if (log.line < 1 || log.line > model.getLineCount()) {
-        continue;
-      }
-      if (log.level === 'info' || log.level === 'note') {
-        continue;
-      }
-      // Underline from the reported column to the end of the line.
-      const end = model.getLineMaxColumn(log.line);
-      const start = Math.max(log.column, 1);
-      problems.push({
-        severity:
-          log.level === 'warn' ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
-        source: 'Kind 2',
-        message: log.message,
-        startLineNumber: log.line,
-        startColumn: start < end ? start : 1,
-        endLineNumber: log.line,
-        endColumn: end,
-      });
-    }
-    monaco.editor.setModelMarkers(model, 'kind2', problems);
+    const severities = {
+      error: monaco.MarkerSeverity.Error,
+      warning: monaco.MarkerSeverity.Warning,
+      info: monaco.MarkerSeverity.Info,
+    };
+    monaco.editor.setModelMarkers(
+      model,
+      'kind2',
+      problems
+        // A message about the whole program has no place to underline.
+        .filter((problem) => problem.located && problem.line <= model.getLineCount())
+        .map((problem) => ({
+          severity: severities[problem.severity],
+          source: problem.source,
+          message: problem.message,
+          startLineNumber: problem.line,
+          startColumn: problem.column,
+          endLineNumber: problem.endLine,
+          endColumn: problem.endColumn,
+        })),
+    );
   }
 }

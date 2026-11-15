@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 #
-# Runs kind2-webservices locally at http://localhost:8080/kindservices/
+# Runs the two servers the web client talks to:
+#
+#   http://localhost:8080/kindservices/   kind2-webservices: examples, shared programs
+#   ws://localhost:3001/lsp               kind2-language-server: checks, simulations
 #
 #   scripts/backend.sh          # download what is missing, build, run (Ctrl+C stops)
 #   scripts/backend.sh setup    # download and build only
@@ -10,8 +13,10 @@
 #
 # Environment variables:
 #   KIND2_WEBSERVICES_DIR   checkout of kind2-webservices (default: ../kind2-webservices)
-#   KIND2_VERSION           e.g. 3.0.0 (default: latest GitHub release)
+#   KIND2_VERSION           a release such as 3.0.0 (default: latest, the build of the main branch)
+#   LSP_VERSION             kind2-language-server release (default: 0.11.0)
 #   PORT                    http port (default: 8080)
+#   LSP_PORT                language server port (default: 3001)
 
 set -euo pipefail
 
@@ -19,6 +24,10 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BACKEND="$ROOT/.backend"
 SERVICES_DIR=${KIND2_WEBSERVICES_DIR:-"$ROOT/../kind2-webservices"}
 PORT=${PORT:-8080}
+LSP_PORT=${LSP_PORT:-3001}
+KIND2_VERSION=${KIND2_VERSION:-latest}
+# The version that the VS Code extension uses (SERVER_VERSION in vscode-kind2/configure.sh).
+LSP_VERSION=${LSP_VERSION:-0.11.0}
 Z3_VERSION=5.1.0
 TOMCAT_VERSION=9.0.124
 
@@ -27,7 +36,7 @@ die() { echo "error: $*" >&2; exit 1; }
 # The web service splits its kind2 command line on whitespace.
 case "$BACKEND" in *" "*) die "the path '$BACKEND' must not contain spaces";; esac
 [ -f "$SERVICES_DIR/pom.xml" ] || die "kind2-webservices not found at $SERVICES_DIR (set KIND2_WEBSERVICES_DIR)"
-for tool in curl tar unzip java mvn; do
+for tool in curl tar unzip java mvn node; do
   command -v "$tool" >/dev/null || die "'$tool' is required"
 done
 
@@ -42,16 +51,17 @@ esac
 download() { echo "downloading $1"; curl --fail --location --silent --show-error -o "$2" "$1"; }
 
 # --- Kind 2 (prebuilt release) ------------------------------------------------
+# "latest" is the build of the main branch. The language server needs it: it
+# uses options that Kind 2 v3.0.0 does not have (for example --no_include).
 KIND2="$BACKEND/kind2/kind2"
 if [ ! -x "$KIND2" ]; then
-  if [ -z "${KIND2_VERSION:-}" ]; then
-    latest=$(curl --fail --silent --head https://github.com/kind2-mc/kind2/releases/latest \
-      | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }')
-    KIND2_VERSION=${latest##*/v}
-    [ -n "$KIND2_VERSION" ] || die "could not find the latest Kind 2 release (set KIND2_VERSION)"
+  if [ "$KIND2_VERSION" = latest ]; then
+    asset="latest/kind2-$KIND2_OS.tar.gz"
+  else
+    asset="v$KIND2_VERSION/kind2-v$KIND2_VERSION-$KIND2_OS.tar.gz"
   fi
   rm -rf "$BACKEND/kind2" && mkdir -p "$BACKEND/kind2"
-  download "https://github.com/kind2-mc/kind2/releases/download/v$KIND2_VERSION/kind2-v$KIND2_VERSION-$KIND2_OS.tar.gz" "$BACKEND/kind2.tar.gz"
+  download "https://github.com/kind2-mc/kind2/releases/download/$asset" "$BACKEND/kind2.tar.gz"
   tar -xzf "$BACKEND/kind2.tar.gz" -C "$BACKEND/kind2"
   rm "$BACKEND/kind2.tar.gz"
   [ -x "$KIND2" ] || die "the Kind 2 archive did not contain a kind2 executable"
@@ -67,6 +77,18 @@ if [ ! -x "$Z3" ]; then
   chmod +x "$Z3"
   rm -rf "$BACKEND/z3.zip" "$BACKEND/z3-unpacked"
 fi
+
+# --- Kind 2 language server (prebuilt release) --------------------------------
+LSP="$BACKEND/kind2-language-server/bin/kind2-language-server"
+if [ ! -x "$LSP" ]; then
+  rm -rf "$BACKEND/kind2-language-server"
+  download "https://github.com/kind2-mc/kind2-language-server/releases/download/$LSP_VERSION/kind2-language-server.zip" "$BACKEND/lsp.zip"
+  unzip -q -o "$BACKEND/lsp.zip" -d "$BACKEND"
+  rm "$BACKEND/lsp.zip"
+  chmod +x "$LSP"
+  echo "$LSP_VERSION" > "$BACKEND/kind2-language-server/VERSION"
+fi
+[ -d "$ROOT/node_modules/ws" ] || die "run 'npm install' first: the language server gateway needs it"
 
 # --- Tomcat 9 (the container used in production) -----------------------------
 TOMCAT="$BACKEND/tomcat"
@@ -107,13 +129,20 @@ cat > "$APP/WEB-INF/classes/configurations.json" <<EOF
 }
 EOF
 
-echo "kind2:  $("$KIND2" --version 2>&1 | head -n 1)"
-echo "z3:     $("$Z3" --version)"
+echo "kind2:            $("$KIND2" --version 2>&1 | head -n 1)"
+echo "z3:               $("$Z3" --version)"
+echo "language server:  $(cat "$BACKEND/kind2-language-server/VERSION")"
 
 if [ "${1:-run}" = "setup" ]; then
   echo "setup complete"
   exit 0
 fi
 
+# The language server gateway runs beside Tomcat and stops with it.
+KIND2_LANGUAGE_SERVER="$LSP" KIND2_PATH="$KIND2" KIND2_Z3_BIN="$Z3" LSP_PORT="$LSP_PORT" \
+  node "$ROOT/scripts/lsp-gateway.mjs" &
+GATEWAY=$!
+trap 'kill "$GATEWAY" 2>/dev/null' EXIT
+
 echo "web service: http://localhost:$PORT/kindservices/"
-exec "$TOMCAT/bin/catalina.sh" run
+"$TOMCAT/bin/catalina.sh" run

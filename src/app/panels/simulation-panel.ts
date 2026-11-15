@@ -1,37 +1,60 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { stepCount } from '../core/simulation';
+import { columnCount } from '../core/interpretation';
+import { Kind2 } from '../core/kind2';
+import { StreamValue } from '../core/lsp/protocol';
 import { Workspace } from '../core/workspace';
 import { StateIcon } from '../ui/state-icon';
-import { CellEdit, TraceTable } from './trace-table';
+import { ArrayEditor } from './array-editor';
+import { ArrayCell, CellEdit, TraceTable } from './trace-table';
 
 /**
- * The simulator, as in the Kind 2 extension for VS Code: set the inputs of
- * the main node step by step and let Kind 2 compute the other signals. Also
- * shows the counterexample of a falsified property.
+ * The simulation view of the VS Code extension: set the inputs of a node step
+ * by step and let Kind 2 compute the other streams. It also shows
+ * counterexamples and the traces of unrealizable contracts.
  */
 @Component({
   selector: 'app-simulation-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StateIcon, TraceTable],
+  imports: [StateIcon, TraceTable, ArrayEditor],
   templateUrl: './simulation-panel.html',
   styleUrl: './simulation-panel.css',
 })
 export class SimulationPanel {
   protected readonly ws = inject(Workspace);
+  protected readonly kind2 = inject(Kind2);
 
-  protected readonly traceSteps = computed(() => stepCount(this.ws.trace()?.trace ?? []));
-  protected readonly hasInputs = computed(
-    () => this.ws.simNodes()[0]?.streams.some((stream) => stream.kind === 'input') ?? false,
+  protected readonly steps = computed(() => columnCount(this.kind2.trace()?.nodes ?? []));
+  /** A run needs repeatable values: not possible with variables that have no definition. */
+  protected readonly canRun = computed(
+    () => this.kind2.nonDeterministic().length === 0 && !this.kind2.traceBusy(),
   );
 
+  /** The array value that is open in the editor. */
+  protected readonly array = signal<ArrayCell | null>(null);
+  protected readonly arrayValue = computed(() => {
+    const cell = this.array();
+    return cell?.stream.instantValues[cell.step]?.[1];
+  });
+
   protected onEdit(edit: CellEdit): void {
-    this.ws.setSimValue(edit.node, edit.stream, edit.step, edit.value);
+    this.kind2.setValue(edit.stream, edit.step, edit.value);
   }
 
-  protected onSteps(event: Event): void {
+  protected onColumns(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.ws.setSimSteps(input.valueAsNumber);
-    input.value = String(this.ws.simSteps());
+    this.kind2.setColumns(input.valueAsNumber);
+    input.value = String(this.kind2.columns());
+  }
+
+  protected onNode(event: Event): void {
+    void this.kind2.simulate((event.target as HTMLSelectElement).value);
+  }
+
+  protected saveArray(value: StreamValue[]): void {
+    const cell = this.array();
+    if (cell) {
+      this.kind2.setValue(cell.index, cell.step, value);
+    }
   }
 }

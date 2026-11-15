@@ -8,18 +8,20 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { LineMarker } from './core/results';
+import { Kind2 } from './core/kind2';
+import { ACTION_TITLES, LineMarker, State, actionsOf } from './core/model';
 import { readStored, writeStored } from './core/storage';
 import { ThemeService } from './core/theme';
 import { PanelTab, Workspace } from './core/workspace';
 import { CodeEditor } from './editor/code-editor';
+import { Lens } from './editor/editor-bridge';
 import { ExamplesPanel } from './panels/examples-panel';
 import { LogPanel } from './panels/log-panel';
-import { OptionsPanel } from './panels/options-panel';
-import { ResultsPanel } from './panels/results-panel';
+import { PropertiesPanel } from './panels/properties-panel';
+import { RawDialog } from './panels/raw-dialog';
+import { SettingsPanel } from './panels/settings-panel';
 import { SimulationPanel } from './panels/simulation-panel';
 import { StateIcon } from './ui/state-icon';
-import { IconName } from './ui/state-icons';
 
 type Layout = 'side' | 'bottom';
 
@@ -41,8 +43,9 @@ const NARROW = '(max-width: 899px)';
     CodeEditor,
     ExamplesPanel,
     LogPanel,
-    OptionsPanel,
-    ResultsPanel,
+    PropertiesPanel,
+    RawDialog,
+    SettingsPanel,
     SimulationPanel,
     StateIcon,
   ],
@@ -55,6 +58,7 @@ const NARROW = '(max-width: 899px)';
 })
 export class App {
   protected readonly ws = inject(Workspace);
+  protected readonly kind2 = inject(Kind2);
   protected readonly themes = inject(ThemeService);
 
   private readonly prefs = readStored<LayoutPrefs>(LAYOUT_KEY) ?? {};
@@ -86,67 +90,72 @@ export class App {
   private readonly workspace = viewChild.required<ElementRef<HTMLElement>>('workspace');
 
   protected readonly tabs: { id: PanelTab; label: string; icon: string }[] = [
-    { id: 'results', label: 'Results', icon: 'codicon-checklist' },
+    { id: 'results', label: 'Properties', icon: 'codicon-checklist' },
     { id: 'simulation', label: 'Simulation', icon: 'codicon-pulse' },
     { id: 'log', label: 'Log', icon: 'codicon-output' },
-    { id: 'options', label: 'Options', icon: 'codicon-settings-gear' },
+    { id: 'settings', label: 'Settings', icon: 'codicon-settings-gear' },
   ];
 
-  protected readonly running = computed(() => this.ws.checkStatus() === 'running');
+  /**
+   * The actions above each component in the editor, as in the VS Code
+   * extension: "Check Properties | Simulate | ...".
+   */
+  protected readonly lenses = computed<Lens[]>(() =>
+    this.kind2.components().flatMap((component) =>
+      actionsOf(component).map((action) => ({
+        line: component.line,
+        title: ACTION_TITLES[action],
+        run: () => this.ws.run(action, component),
+      })),
+    ),
+  );
 
-  protected readonly statusIcon = computed<IconName>(() => {
-    switch (this.ws.checkStatus()) {
-      case 'running':
-        return 'running';
-      case 'error':
-        return 'errored';
-      case 'cancelled':
-        return 'stopped';
-      case 'done': {
-        const summary = this.ws.summary();
-        if (summary.failed > 0) {
-          return 'failed';
-        }
-        if (this.ws.errorCount() > 0) {
-          return 'errored';
-        }
-        return summary.unknown > 0 ? 'unknown' : 'passed';
-      }
-      default:
-        return 'pending';
+  protected readonly symbols = () => this.kind2.symbols();
+  protected readonly definition = (line: number, column: number) =>
+    this.kind2.definition(line, column);
+
+  protected readonly errorCount = computed(
+    () => this.kind2.problems().filter((problem) => problem.severity === 'error').length,
+  );
+  protected readonly warningCount = computed(
+    () => this.kind2.problems().filter((problem) => problem.severity === 'warning').length,
+  );
+
+  protected readonly statusIcon = computed<State>(() => {
+    if (this.kind2.busy()) {
+      return 'running';
     }
+    const summary = this.kind2.summary();
+    if (summary.failed > 0) {
+      return 'failed';
+    }
+    if (this.errorCount() > 0) {
+      return 'errored';
+    }
+    if (summary.unknown > 0) {
+      return 'unknown';
+    }
+    return summary.passed > 0 ? 'passed' : 'pending';
   });
 
-  /** Example: `Checked in 1.2 s · 25 passed · 1 failed`. */
+  /** Example: `25 passed · 1 failed`. */
   protected readonly statusText = computed(() => {
-    const seconds = (this.ws.checkElapsed() / 1000).toFixed(1);
-    switch (this.ws.checkStatus()) {
-      case 'running':
-        return `Checking… ${seconds} s`;
-      case 'error':
-        return 'Check failed';
-      case 'cancelled':
-        return 'Check cancelled';
-      case 'done': {
-        const summary = this.ws.summary();
-        const errors = this.ws.errorCount();
-        if (summary.total === 0) {
-          return errors > 0
-            ? `Kind 2 reported ${errors} ${errors === 1 ? 'error' : 'errors'}`
-            : `Checked in ${seconds} s · no properties`;
-        }
-        const parts = [`${summary.passed} passed`];
-        if (summary.failed > 0) {
-          parts.push(`${summary.failed} failed`);
-        }
-        if (summary.unknown > 0) {
-          parts.push(`${summary.unknown} unknown`);
-        }
-        return `Checked in ${seconds} s · ${parts.join(' · ')}`;
-      }
-      default:
-        return 'Ready';
+    if (this.kind2.busy()) {
+      return 'Checking…';
     }
+    const summary = this.kind2.summary();
+    const errors = this.errorCount();
+    if (summary.passed + summary.failed + summary.unknown === 0) {
+      return errors > 0 ? `${errors} ${errors === 1 ? 'error' : 'errors'}` : 'Ready';
+    }
+    const parts = [`${summary.passed} passed`];
+    if (summary.failed > 0) {
+      parts.push(`${summary.failed} failed`);
+    }
+    if (summary.unknown > 0) {
+      parts.push(`${summary.unknown} unknown`);
+    }
+    return parts.join(' · ');
   });
 
   constructor() {
@@ -198,8 +207,8 @@ export class App {
   // --- Editor -----------------------------------------------------------------
 
   protected onMarkerClick(marker: LineMarker): void {
-    if (marker.propertyId) {
-      this.ws.showCounterexampleById(marker.propertyId);
+    if (marker.trace) {
+      this.ws.showTraceOf(marker.trace.component, marker.trace.property);
     }
   }
 
@@ -229,17 +238,14 @@ export class App {
   }
 
   protected badge(tab: PanelTab): { text: string; kind: string } | null {
-    if (tab === 'results') {
-      const summary = this.ws.summary();
-      if (summary.failed > 0) {
-        return { text: String(summary.failed), kind: 'failed' };
-      }
+    if (tab === 'results' && this.kind2.summary().failed > 0) {
+      return { text: String(this.kind2.summary().failed), kind: 'failed' };
     }
-    if (tab === 'log' && this.ws.problemCount() > 0) {
-      return {
-        text: String(this.ws.problemCount()),
-        kind: this.ws.errorCount() > 0 ? 'failed' : 'warning',
-      };
+    if (tab === 'log' && this.errorCount() > 0) {
+      return { text: String(this.errorCount()), kind: 'failed' };
+    }
+    if (tab === 'log' && this.warningCount() > 0) {
+      return { text: String(this.warningCount()), kind: 'warning' };
     }
     return null;
   }

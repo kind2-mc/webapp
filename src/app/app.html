@@ -86,18 +86,22 @@
     <button
       type="button"
       class="btn check"
-      [class.btn-primary]="!running()"
-      [class.btn-danger]="running()"
-      [title]="running() ? 'Stop the check' : 'Check the properties (Ctrl/⌘ + Enter)'"
-      (click)="ws.toggleCheck()"
+      [class.btn-primary]="!kind2.busy()"
+      [class.btn-danger]="kind2.busy()"
+      [title]="
+        kind2.busy()
+          ? 'Stop the checks'
+          : 'Check the top-level nodes of the program (Ctrl/⌘ + Enter)'
+      "
+      (click)="ws.check()"
     >
       <i
         class="codicon"
-        [class.codicon-play]="!running()"
-        [class.codicon-debug-stop]="running()"
+        [class.codicon-play]="!kind2.busy()"
+        [class.codicon-debug-stop]="kind2.busy()"
         aria-hidden="true"
       ></i>
-      <span>{{ running() ? 'Cancel' : 'Check' }}</span>
+      <span>{{ kind2.busy() ? 'Cancel' : 'Check' }}</span>
     </button>
 
     <div class="more">
@@ -151,13 +155,16 @@
       <section class="editor-pane" aria-label="Editor">
         <app-code-editor
           [value]="ws.code()"
-          [markers]="ws.markers()"
-          [logs]="ws.logs()"
+          [markers]="kind2.markers()"
+          [problems]="kind2.problems()"
+          [lenses]="lenses()"
+          [symbols]="symbols"
+          [definition]="definition"
           [dark]="themes.theme() === 'dark'"
           [reveal]="ws.reveal()"
           (valueChange)="ws.edit($event)"
           (markerClick)="onMarkerClick($event)"
-          (submit)="ws.toggleCheck()"
+          (submit)="ws.check()"
           (cursorChange)="cursor.set($event)"
         />
         @if (ws.loadingDocument()) {
@@ -246,7 +253,7 @@
         >
           @switch (ws.activeTab()) {
             @case ('results') {
-              <app-results-panel />
+              <app-properties-panel />
             }
             @case ('simulation') {
               <app-simulation-panel />
@@ -254,8 +261,8 @@
             @case ('log') {
               <app-log-panel />
             }
-            @case ('options') {
-              <app-options-panel />
+            @case ('settings') {
+              <app-settings-panel />
             }
           }
         </div>
@@ -270,10 +277,26 @@
     </span>
     <span class="spacer"></span>
     <span class="position">Ln {{ cursor().line }}, Col {{ cursor().column }}</span>
-    @if (ws.kindVersion(); as version) {
-      <span title="Version of Kind 2 on the server">Kind 2 {{ version }}</span>
+    @switch (kind2.connection()) {
+      @case ('connected') {
+        <span class="server" title="Connected to the Kind 2 language server">
+          <i class="codicon codicon-plug" aria-hidden="true"></i>
+          Kind 2 {{ kind2.kindVersion() ?? '' }}
+        </span>
+      }
+      @case ('connecting') {
+        <span class="server"><span class="spinner small"></span> Connecting…</span>
+      }
+      @default {
+        <button type="button" class="server offline" (click)="kind2.reconnect()">
+          <i class="codicon codicon-debug-disconnect" aria-hidden="true"></i>
+          Disconnected · Reconnect
+        </button>
+      }
     }
   </footer>
+
+  <app-raw-dialog />
 
   @if (ws.toast(); as toast) {
     <div

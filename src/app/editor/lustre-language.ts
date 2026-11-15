@@ -1,5 +1,7 @@
 import type * as Monaco from 'monaco-editor/editor';
 
+import { LspRange } from '../core/lsp/protocol';
+import { editorBridge } from './editor-bridge';
 import { createLustreTokensProvider } from './lustre-grammar';
 import { SCOPE_RULES } from './lustre-scopes';
 import { DARK_THEME, LIGHT_THEME, LUSTRE } from './names';
@@ -96,6 +98,67 @@ function registerCompletion(monaco: typeof Monaco): void {
   });
 }
 
+/** Lines and columns are 0-based in the language server and 1-based in Monaco. */
+function toRange(monaco: typeof Monaco, range: LspRange): Monaco.Range {
+  return new monaco.Range(
+    range.start.line + 1,
+    range.start.character + 1,
+    range.end.line + 1,
+    range.end.character + 1,
+  );
+}
+
+/** The actions above each component: "Check Properties | Simulate | ...". */
+function registerCodeLenses(monaco: typeof Monaco): void {
+  const changed = new monaco.Emitter<Monaco.languages.CodeLensProvider>();
+  const provider: Monaco.languages.CodeLensProvider = {
+    onDidChange: changed.event,
+    provideCodeLenses: () => ({
+      lenses: editorBridge.lenses.map((lens, index) => ({
+        range: new monaco.Range(lens.line, 1, lens.line, 1),
+        command: { id: 'kind2.lens', title: lens.title, arguments: [index] },
+      })),
+      dispose: () => undefined,
+    }),
+  };
+  monaco.editor.registerCommand('kind2.lens', (_accessor, index: number) =>
+    editorBridge.lenses[index]?.run(),
+  );
+  monaco.languages.registerCodeLensProvider(LUSTRE, provider);
+  editorBridge.lensesChanged = () => changed.fire(provider);
+}
+
+/** The outline (Ctrl+Shift+O) and go to definition (F12), answered by the language server. */
+function registerNavigation(monaco: typeof Monaco): void {
+  monaco.languages.registerDocumentSymbolProvider(LUSTRE, {
+    displayName: 'Kind 2',
+    async provideDocumentSymbols() {
+      const symbols = (await editorBridge.symbols?.()) ?? [];
+      return symbols.map((symbol) => ({
+        name: symbol.name,
+        detail: '',
+        // The kinds of the language server protocol start at 1, Monaco's at 0.
+        kind: (symbol.kind - 1) as Monaco.languages.SymbolKind,
+        tags: [],
+        range: toRange(monaco, symbol.range),
+        selectionRange: toRange(monaco, symbol.selectionRange),
+      }));
+    },
+  });
+  monaco.languages.registerDefinitionProvider(LUSTRE, {
+    async provideDefinition(model, position) {
+      // The server reads the name that starts at the position, so point at the
+      // start of the word: the cursor may be in the middle or at the end of it.
+      const column = model.getWordAtPosition(position)?.startColumn ?? position.column;
+      const locations = (await editorBridge.definition?.(position.lineNumber, column)) ?? [];
+      return locations.map((location) => ({
+        uri: model.uri,
+        range: toRange(monaco, location.range),
+      }));
+    },
+  });
+}
+
 /** Teaches Monaco about Lustre: brackets, comments, highlighting, completion, themes. */
 export function registerLustre(monaco: typeof Monaco): void {
   monaco.languages.register({ id: LUSTRE, extensions: ['.lus'], aliases: ['Lustre', 'lus'] });
@@ -109,6 +172,8 @@ export function registerLustre(monaco: typeof Monaco): void {
     }),
   );
   registerCompletion(monaco);
+  registerCodeLenses(monaco);
+  registerNavigation(monaco);
   defineThemes(monaco);
 }
 

@@ -1,51 +1,83 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import { LogLevel } from '../core/results';
+import { Kind2, Problem } from '../core/kind2';
 import { Workspace } from '../core/workspace';
 import { StateIcon } from '../ui/state-icon';
-import { IconName } from '../ui/state-icons';
+import { IconName, Tone } from '../ui/state-icons';
 
-/** Messages printed by Kind 2 during the last check or simulation. */
+/**
+ * What Kind 2 says about the program (the Problems panel of VS Code), and the
+ * messages of the language server (its Output panel).
+ */
 @Component({
   selector: 'app-log-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StateIcon],
   template: `
-    @if (ws.logs().length === 0) {
-      <div class="empty">
-        <i class="codicon codicon-output" aria-hidden="true"></i>
-        <p>Messages from Kind 2 appear here: syntax errors, warnings and notes.</p>
-      </div>
+    <h3>Problems</h3>
+    @if (kind2.problems().length === 0) {
+      <p class="none">Syntax errors, type errors and warnings of Kind 2 appear here as you type.</p>
     } @else {
       <ul>
-        @for (log of ws.logs(); track $index) {
-          <li [attr.data-level]="log.level">
-            @if (icon(log.level); as name) {
-              <app-state-icon [state]="name" />
-            } @else {
-              <i class="codicon codicon-info" aria-hidden="true"></i>
-            }
+        @for (problem of kind2.problems(); track $index) {
+          <li [attr.data-severity]="problem.severity">
+            <app-state-icon [state]="icon(problem)" />
             <div class="body">
-              <pre>{{ log.message }}</pre>
-              @if (log.line > 0) {
-                <button type="button" class="link where" (click)="ws.goTo(log.line, log.column)">
-                  Line {{ log.line }}, column {{ log.column }}
+              <pre>{{ problem.message }}</pre>
+              @if (problem.located) {
+                <button
+                  type="button"
+                  class="link where"
+                  (click)="ws.goTo(problem.line, problem.column)"
+                >
+                  Line {{ problem.line }}, column {{ problem.column }}
                 </button>
               }
             </div>
-            <span class="level">{{ label(log.level) }}</span>
+            <span class="severity">{{ problem.severity }}</span>
           </li>
         }
       </ul>
     }
+
+    <details>
+      <summary>Language server output ({{ kind2.serverLog().length }})</summary>
+      <pre class="output">{{
+        kind2.serverLog().join(
+          '
+'
+        )
+      }}</pre>
+    </details>
   `,
   styles: `
     :host {
       display: block;
     }
+    h3,
+    summary {
+      margin: 0;
+      padding: 12px 14px 6px;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    summary {
+      padding-block: 10px;
+      border-top: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .none {
+      margin: 0;
+      padding: 4px 14px 14px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
     ul {
       margin: 0;
-      padding: 6px 0;
+      padding: 0 0 6px;
       list-style: none;
     }
     li {
@@ -58,11 +90,7 @@ import { IconName } from '../ui/state-icons';
     li:last-child {
       border-bottom: 0;
     }
-    li > .codicon {
-      color: var(--text-faint);
-    }
-    app-state-icon,
-    li > .codicon {
+    app-state-icon {
       margin-top: 2px;
     }
     .body {
@@ -81,7 +109,7 @@ import { IconName } from '../ui/state-icons';
       font-size: 12px;
       font-weight: 500;
     }
-    .level {
+    .severity {
       flex: none;
       color: var(--text-faint);
       font-size: 11px;
@@ -89,31 +117,37 @@ import { IconName } from '../ui/state-icons';
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
-    li[data-level='error'] .level,
-    li[data-level='fatal'] .level {
+    li[data-severity='error'] .severity {
       color: var(--failed);
     }
-    li[data-level='warn'] .level {
+    li[data-severity='warning'] .severity {
       color: var(--unknown);
+    }
+    .output {
+      max-height: 320px;
+      margin: 0 14px 14px;
+      padding: 8px 10px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-1);
+      color: var(--text-muted);
+      font-size: 12px;
     }
   `,
 })
 export class LogPanel {
   protected readonly ws = inject(Workspace);
+  protected readonly kind2 = inject(Kind2);
 
-  protected icon(level: LogLevel): IconName | null {
-    switch (level) {
+  protected icon(problem: Problem): { icon: IconName; tone: Tone } {
+    switch (problem.severity) {
       case 'error':
-      case 'fatal':
-        return 'failed';
-      case 'warn':
-        return 'warning';
+        return { icon: 'failed', tone: 'failed' };
+      case 'warning':
+        return { icon: 'warning', tone: 'unknown' };
       default:
-        return null;
+        return { icon: 'passed', tone: 'muted' };
     }
-  }
-
-  protected label(level: LogLevel): string {
-    return level === 'warn' ? 'warning' : level === 'fatal' ? 'error' : level;
   }
 }

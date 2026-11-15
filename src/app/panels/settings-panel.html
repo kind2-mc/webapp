@@ -1,0 +1,88 @@
+@for (row of rows; track $index) {
+  @if ('group' in row) {
+    <h3 [attr.data-depth]="row.depth">{{ row.group }}</h3>
+  } @else {
+    @let def = row.def;
+    <div
+      class="setting"
+      [attr.data-depth]="row.depth"
+      [class.wide]="def.control === 'set' || def.control === 'list'"
+    >
+      <label class="text" [attr.for]="'setting-' + def.key">
+        <span class="title">{{ def.title }}</span>
+        <small>{{ def.description }}</small>
+      </label>
+      @switch (def.control) {
+        @case ('toggle') {
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch"
+            [id]="'setting-' + def.key"
+            [checked]="isOn(def)"
+            (change)="settings.toggle(def.key)"
+          />
+        }
+        @case ('number') {
+          <input
+            #number
+            class="input number"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            [id]="'setting-' + def.key"
+            [value]="text(def)"
+            (change)="setNumber(def, number)"
+          />
+        }
+        @case ('choice') {
+          <select
+            #choice
+            class="select"
+            [id]="'setting-' + def.key"
+            (change)="setChoice(def, choice.value)"
+          >
+            @for (option of def.choices; track option.value) {
+              <option [value]="option.value" [selected]="option.value === text(def)">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        }
+        @case ('set') {
+          <div class="chips" role="group" [attr.aria-label]="def.title">
+            @for (option of def.choices; track option.value) {
+              <button
+                type="button"
+                class="chip"
+                [attr.aria-pressed]="has(def, option.value)"
+                (click)="toggleItem(def, option.value)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </div>
+        }
+        @case ('list') {
+          <textarea
+            #list
+            class="input list"
+            rows="3"
+            spellcheck="false"
+            placeholder="One option per line"
+            [id]="'setting-' + def.key"
+            [value]="lines(def)"
+            (change)="setLines(def, list.value)"
+          ></textarea>
+        }
+      }
+    </div>
+  }
+}
+
+<div class="footer">
+  <button type="button" class="btn btn-small" (click)="settings.reset()">
+    <i class="codicon codicon-discard" aria-hidden="true"></i>
+    Reset to defaults
+  </button>
+</div>

@@ -1,0 +1,323 @@
+<div class="toolbar">
+  @let summary = kind2.summary();
+  <span class="summary">
+    @if (summary.passed + summary.failed + summary.unknown > 0) {
+      <span><app-state-icon state="passed" /> {{ summary.passed }}</span>
+      <span><app-state-icon state="failed" /> {{ summary.failed }}</span>
+      <span><app-state-icon state="unknown" /> {{ summary.unknown }}</span>
+    }
+  </span>
+  <button
+    type="button"
+    class="mode"
+    title="Bottom-up analysis of each node"
+    [attr.aria-pressed]="settings.values().modular"
+    (click)="settings.toggle('modular')"
+  >
+    Modular
+  </button>
+  <button
+    type="button"
+    class="mode"
+    title="Abstract subnodes with a contract"
+    [attr.aria-pressed]="settings.values().compositional"
+    (click)="settings.toggle('compositional')"
+  >
+    Compositional
+  </button>
+</div>
+
+@switch (kind2.connection()) {
+  @case ('connecting') {
+    <div class="notice"><span class="spinner"></span> Connecting to the Kind 2 server…</div>
+  }
+  @case ('disconnected') {
+    <div class="notice notice-error" role="alert">
+      <span>Not connected to the Kind 2 server.</span>
+      <button type="button" class="link" (click)="kind2.reconnect()">Reconnect</button>
+    </div>
+  }
+}
+
+@if (kind2.components().length === 0) {
+  <div class="empty">
+    <i class="codicon codicon-list-tree" aria-hidden="true"></i>
+    @if (ws.code().trim() === '') {
+      <p>
+        Write a Lustre program, or pick an example. Its nodes appear here, each with its checks.
+      </p>
+    } @else if (kind2.connection() === 'connected') {
+      <p>Kind 2 found no node, function, type or constant to check in this program.</p>
+      <button type="button" class="link" (click)="ws.activeTab.set('log')">See the log</button>
+    }
+  </div>
+} @else {
+  <ul class="tree" role="tree" aria-label="Components">
+    @for (component of kind2.components(); track component.name) {
+      <li
+        role="treeitem"
+        class="component"
+        [id]="'component-' + component.name"
+        [class.highlight]="highlighted() === component.name"
+        [attr.aria-expanded]="component.analyses.length > 0 ? isOpen(component.name) : null"
+      >
+        <div class="row">
+          <button
+            type="button"
+            class="twisty"
+            [disabled]="component.analyses.length === 0"
+            [attr.aria-label]="(isOpen(component.name) ? 'Collapse ' : 'Expand ') + component.name"
+            (click)="toggle(component.name)"
+          >
+            @if (component.analyses.length > 0) {
+              <i
+                class="codicon"
+                [class.codicon-chevron-down]="isOpen(component.name)"
+                [class.codicon-chevron-right]="!isOpen(component.name)"
+                aria-hidden="true"
+              ></i>
+            }
+          </button>
+          <button type="button" class="label" title="Show source" (click)="ws.goTo(component.line)">
+            <app-state-icon [state]="displayState(component)" [title]="states(component)" />
+            <span class="name">{{ component.name }}</span>
+            <span class="kind">{{ declaration(component) }}</span>
+          </button>
+          <span class="actions">
+            @for (action of actions(component); track action) {
+              <button
+                type="button"
+                class="icon-btn action"
+                [title]="titles[action]"
+                [attr.aria-label]="titles[action] + ': ' + component.name"
+                (click)="ws.run(action, component)"
+              >
+                <i class="codicon {{ icon(action) }}" aria-hidden="true"></i>
+              </button>
+            }
+          </span>
+        </div>
+
+        @if (component.analyses.length > 0 && isOpen(component.name)) {
+          <ul role="group">
+            @for (analysis of component.analyses; track analysis.id) {
+              <li role="treeitem" class="analysis">
+                <div class="row">
+                  <button
+                    type="button"
+                    class="twisty"
+                    [disabled]="!hasChildren(analysis)"
+                    [attr.aria-label]="
+                      (isOpen(analysis.id) ? 'Collapse ' : 'Expand ') + analysisLabel(analysis)
+                    "
+                    (click)="toggle(analysis.id)"
+                  >
+                    @if (hasChildren(analysis)) {
+                      <i
+                        class="codicon"
+                        [class.codicon-chevron-down]="isOpen(analysis.id)"
+                        [class.codicon-chevron-right]="!isOpen(analysis.id)"
+                        aria-hidden="true"
+                      ></i>
+                    }
+                  </button>
+                  <span class="label static">
+                    @if (analysis.realizability; as realizability) {
+                      <app-state-icon
+                        [state]="realizability === 'realizable' ? 'passed' : 'failed'"
+                      />
+                    }
+                    <span class="analysis-label">{{ analysisLabel(analysis) }}</span>
+                  </span>
+                  @if (analysis.realizability === 'unrealizable') {
+                    <span class="actions">
+                      <button
+                        type="button"
+                        class="icon-btn action"
+                        title="Show trace"
+                        [attr.aria-label]="'Show trace: ' + analysisLabel(analysis)"
+                        (click)="ws.showDeadlock(component.name, analysis)"
+                      >
+                        <i class="codicon codicon-output" aria-hidden="true"></i>
+                      </button>
+                    </span>
+                  }
+                </div>
+
+                @if (hasChildren(analysis) && isOpen(analysis.id)) {
+                  <ul role="group">
+                    @if (analysis.properties.length > 0) {
+                      <li role="treeitem" class="container">
+                        <div class="row">
+                          <button
+                            type="button"
+                            class="twisty"
+                            aria-label="Properties"
+                            (click)="toggle(analysis.id + '/properties')"
+                          >
+                            <i
+                              class="codicon"
+                              [class.codicon-chevron-down]="isOpen(analysis.id + '/properties')"
+                              [class.codicon-chevron-right]="!isOpen(analysis.id + '/properties')"
+                              aria-hidden="true"
+                            ></i>
+                          </button>
+                          <span class="label static">
+                            <span class="container-label">Properties</span>
+                            <span class="count">{{ analysis.properties.length }}</span>
+                          </span>
+                        </div>
+                        @if (isOpen(analysis.id + '/properties')) {
+                          <ul role="group">
+                            @for (property of analysis.properties; track property.name) {
+                              <li role="treeitem" class="property">
+                                <div class="row">
+                                  <span class="twisty"></span>
+                                  <button
+                                    type="button"
+                                    class="label"
+                                    [title]="property.expr ?? property.name"
+                                    (click)="ws.goTo(property.line, property.column)"
+                                  >
+                                    <app-state-icon
+                                      [state]="property.state"
+                                      [title]="property.state"
+                                    />
+                                    <span class="text">
+                                      <span class="name">{{ property.name }}</span>
+                                      @if (property.detail) {
+                                        <span class="detail">{{ property.detail }}</span>
+                                      }
+                                    </span>
+                                    @if (property.line > 0) {
+                                      <span class="line">L{{ property.line }}</span>
+                                    }
+                                  </button>
+                                  @if (hasTrace(property)) {
+                                    <span class="actions">
+                                      <button
+                                        type="button"
+                                        class="icon-btn action"
+                                        title="Show trace"
+                                        [attr.aria-label]="'Show trace: ' + property.name"
+                                        (click)="ws.showTrace(component.name, analysis, property)"
+                                      >
+                                        <i class="codicon codicon-output" aria-hidden="true"></i>
+                                      </button>
+                                    </span>
+                                  }
+                                </div>
+                              </li>
+                            }
+                          </ul>
+                        }
+                      </li>
+                    }
+
+                    @if (analysis.ivcs.length > 0 || analysis.must) {
+                      <li role="treeitem" class="container">
+                        <div class="row">
+                          <span class="twisty"></span>
+                          <span class="label static"
+                            ><span class="container-label">Merit Assignment</span></span
+                          >
+                        </div>
+                        <ul role="group">
+                          @if (analysis.must; as must) {
+                            <li role="treeitem" class="set">
+                              <div class="row">
+                                <span class="twisty"></span>
+                                <button
+                                  type="button"
+                                  class="label"
+                                  [attr.aria-pressed]="analysis.activeIvc === -1"
+                                  (click)="select(component, analysis, 'ivc', -1, must)"
+                                >
+                                  <i
+                                    class="codicon"
+                                    [class.codicon-pass-filled]="analysis.activeIvc === -1"
+                                    [class.codicon-circle-large-outline]="analysis.activeIvc !== -1"
+                                    aria-hidden="true"
+                                  ></i>
+                                  <span class="name">Must Set</span>
+                                  <span class="count">{{ must.length }}</span>
+                                </button>
+                              </div>
+                            </li>
+                          }
+                          @for (ivc of analysis.ivcs; track $index; let index = $index) {
+                            <li role="treeitem" class="set">
+                              <div class="row">
+                                <span class="twisty"></span>
+                                <button
+                                  type="button"
+                                  class="label"
+                                  [attr.aria-pressed]="analysis.activeIvc === index"
+                                  (click)="select(component, analysis, 'ivc', index, ivc)"
+                                >
+                                  <i
+                                    class="codicon"
+                                    [class.codicon-pass-filled]="analysis.activeIvc === index"
+                                    [class.codicon-circle-large-outline]="
+                                      analysis.activeIvc !== index
+                                    "
+                                    aria-hidden="true"
+                                  ></i>
+                                  <span class="name">IVC {{ index + 1 }}</span>
+                                  <span class="count">{{ ivc.length }}</span>
+                                </button>
+                              </div>
+                            </li>
+                          }
+                        </ul>
+                      </li>
+                    }
+
+                    @if (analysis.kind === 'cutSets') {
+                      <li role="treeitem" class="container">
+                        <div class="row">
+                          <span class="twisty"></span>
+                          <span class="label static"
+                            ><span class="container-label">Blame Assignment</span></span
+                          >
+                        </div>
+                        <ul role="group">
+                          @for (mcs of analysis.mcss; track $index; let index = $index) {
+                            <li role="treeitem" class="set">
+                              <div class="row">
+                                <span class="twisty"></span>
+                                <button
+                                  type="button"
+                                  class="label"
+                                  [attr.aria-pressed]="analysis.activeMcs === index"
+                                  (click)="select(component, analysis, 'mcs', index, mcs.slice(1))"
+                                >
+                                  <i
+                                    class="codicon"
+                                    [class.codicon-pass-filled]="analysis.activeMcs === index"
+                                    [class.codicon-circle-large-outline]="
+                                      analysis.activeMcs !== index
+                                    "
+                                    aria-hidden="true"
+                                  ></i>
+                                  <span class="name">MCS {{ index + 1 }}: {{ mcs[0].name }}</span>
+                                  <span class="count">{{ mcs.length - 1 }}</span>
+                                </button>
+                              </div>
+                            </li>
+                          } @empty {
+                            <li class="none">No cut set: no property can be falsified.</li>
+                          }
+                        </ul>
+                      </li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </li>
+    }
+  </ul>
+}

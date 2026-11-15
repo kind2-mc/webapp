@@ -1,114 +1,126 @@
-@if (ws.trace(); as property) {
-  <div class="bar counterexample">
+@let trace = kind2.trace();
+
+@if (trace && trace.mode !== 'simulation') {
+  <div class="bar trace">
     <app-state-icon state="failed" />
     <div class="bar-text">
-      <strong>Counterexample</strong>
-      <span class="mono">{{ property.name }}</span>
-      <span class="muted">{{ traceSteps() }} {{ traceSteps() === 1 ? 'step' : 'steps' }}</span>
+      <strong>{{ trace.mode === 'deadlock' ? 'Unrealizable' : 'Trace' }}</strong>
+      <span class="mono">{{ trace.title }}</span>
+      <span class="muted">{{ steps() }} {{ steps() === 1 ? 'step' : 'steps' }}</span>
     </div>
-    <button
-      type="button"
-      class="btn btn-small"
-      title="Copy this trace to the simulator, where its inputs can be changed"
-      (click)="ws.editCounterexample()"
-    >
-      <i class="codicon codicon-edit" aria-hidden="true"></i>
-      Edit inputs
-    </button>
+    @if (trace.mode === 'counterexample') {
+      <button
+        type="button"
+        class="btn btn-small"
+        title="Simulate this trace again with other inputs"
+        (click)="kind2.editTrace()"
+      >
+        <i class="codicon codicon-edit" aria-hidden="true"></i>
+        Edit inputs
+      </button>
+    }
     <button
       type="button"
       class="icon-btn"
-      aria-label="Close the counterexample"
-      (click)="ws.closeCounterexample()"
+      aria-label="Close the trace"
+      (click)="kind2.closeTrace()"
     >
       <i class="codicon codicon-close" aria-hidden="true"></i>
     </button>
   </div>
-  <app-trace-table [nodes]="property.trace ?? []" />
-} @else {
-  @let status = ws.simStatus();
-  @if (ws.simNodes().length > 0) {
-    <div class="bar">
-      <label class="steps">
-        Steps
-        <input
-          class="input"
-          type="number"
-          inputmode="numeric"
-          min="1"
-          max="200"
-          [value]="ws.simSteps()"
-          (change)="onSteps($event)"
-        />
-      </label>
-      <button
-        type="button"
-        class="btn btn-small btn-primary"
-        [disabled]="status !== 'ready'"
-        (click)="ws.runSimulation()"
-      >
-        <i class="codicon codicon-play" aria-hidden="true"></i>
-        Run
-      </button>
-      <button
-        type="button"
-        class="btn btn-small"
-        [disabled]="status !== 'ready'"
-        (click)="ws.resetSimulation()"
-      >
-        <i class="codicon codicon-discard" aria-hidden="true"></i>
-        Reset
-      </button>
-      @if (status === 'running' || status === 'loading') {
-        <span class="spinner" role="status" aria-label="Kind 2 is working"></span>
-      }
-    </div>
-  }
-
-  @if (ws.simCodeChanged() && status !== 'loading') {
-    <div class="notice notice-warning">
-      <span>The program changed since these signals were loaded.</span>
-      <button type="button" class="link" (click)="ws.loadSignals()">Reload signals</button>
-    </div>
-  }
-  @if (ws.simError(); as error) {
+} @else if (trace) {
+  <div class="bar">
+    <label class="field">
+      Node
+      <select class="select" aria-label="Node to simulate" (change)="onNode($event)">
+        @for (component of kind2.simulatable(); track component.name) {
+          <option [value]="component.name" [selected]="component.name === trace.component">
+            {{ component.name }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Number of columns
+      <input
+        class="input columns"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        max="200"
+        [value]="kind2.columns()"
+        [disabled]="!canRun()"
+        (change)="onColumns($event)"
+      />
+    </label>
+    <button
+      type="button"
+      class="btn btn-small btn-primary"
+      [disabled]="!canRun()"
+      (click)="kind2.runSimulation()"
+    >
+      <i class="codicon codicon-play" aria-hidden="true"></i>
+      Simulate
+    </button>
+    @if (kind2.traceBusy()) {
+      <span class="spinner" role="status" aria-label="Kind 2 is working"></span>
+    }
+  </div>
+  @if (kind2.nonDeterministic().length > 0) {
     <div class="notice notice-error" role="alert">
       <app-state-icon state="errored" />
-      <span class="mono">{{ error }}</span>
-    </div>
-  }
-
-  @if (ws.simNodes().length > 0) {
-    @if (!hasInputs()) {
-      <div class="notice">
-        The main node has no inputs, so there is nothing to set before running.
-      </div>
-    }
-    <app-trace-table
-      [nodes]="ws.simNodes()"
-      [editable]="true"
-      [outdated]="ws.simOutdated()"
-      (edit)="onEdit($event)"
-      (submit)="ws.runSimulation()"
-    />
-    <p class="legend">
-      <span><i class="codicon codicon-sign-in input" aria-hidden="true"></i> input</span>
-      <span><i class="codicon codicon-sign-out output" aria-hidden="true"></i> output</span>
-      <span><i class="codicon codicon-location" aria-hidden="true"></i> local</span>
-    </p>
-  } @else if (status === 'loading') {
-    <div class="empty">
-      <span class="spinner"></span>
-      <p>Loading the signals of the main node…</p>
-    </div>
-  } @else {
-    <div class="empty">
-      <i class="codicon codicon-pulse" aria-hidden="true"></i>
-      <p>Run the main node step by step: choose its inputs and let Kind 2 compute the outputs.</p>
-      <button type="button" class="btn" (click)="ws.simulate()">
-        <i class="codicon codicon-pulse" aria-hidden="true"></i>
-        Simulate
-      </button>
+      <span>
+        Cannot simulate nondeterministic systems (Variables:
+        {{ kind2.nonDeterministic().join(', ') }})
+      </span>
     </div>
   }
 }
+
+@if (kind2.traceError(); as error) {
+  <div class="notice notice-error" role="alert">
+    <app-state-icon state="errored" />
+    <span class="mono">{{ error }}</span>
+  </div>
+}
+
+@if (trace) {
+  <app-trace-table
+    [nodes]="trace.nodes"
+    [editable]="trace.mode === 'simulation' && kind2.nonDeterministic().length === 0"
+    [outdated]="trace.mode === 'simulation' && kind2.traceOutdated()"
+    (edit)="onEdit($event)"
+    (submit)="kind2.runSimulation()"
+    (openArray)="array.set($event)"
+  />
+  <p class="legend">
+    <span><i class="codicon codicon-sign-in is-input" aria-hidden="true"></i> input</span>
+    <span><i class="codicon codicon-sign-out is-output" aria-hidden="true"></i> output</span>
+    <span><i class="codicon codicon-location" aria-hidden="true"></i> local</span>
+  </p>
+} @else if (kind2.traceBusy()) {
+  <div class="empty">
+    <span class="spinner"></span>
+    <p>Asking Kind 2 for the streams of the node…</p>
+  </div>
+} @else {
+  <div class="empty">
+    <i class="codicon codicon-pulse" aria-hidden="true"></i>
+    <p>Run a node step by step: choose its inputs and let Kind 2 compute the other streams.</p>
+    <button type="button" class="btn" (click)="ws.simulate()">
+      <i class="codicon codicon-pulse" aria-hidden="true"></i>
+      Simulate
+    </button>
+    <p class="hint">
+      To simulate a specific node, use <strong>Simulate</strong> above it in the editor.
+    </p>
+  </div>
+}
+
+<app-array-editor
+  [stream]="array()?.stream ?? null"
+  [value]="arrayValue()"
+  [editable]="array()?.editable ?? false"
+  (saved)="saveArray($event)"
+  (closed)="array.set(null)"
+/>

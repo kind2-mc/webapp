@@ -345,6 +345,28 @@
   overflow: hidden;
 }
 
+.server {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.server.offline {
+  color: var(--failed);
+  font-weight: 600;
+}
+
+.spinner.small {
+  width: 11px;
+  height: 11px;
+  border-width: 2px;
+}
+
 .status app-state-icon {
   width: 14px;
   height: 14px;

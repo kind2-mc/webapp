@@ -1,0 +1,243 @@
+:host {
+  display: block;
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-0);
+}
+
+.summary {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Modular and compositional analysis: the two buttons of the view's title in VS Code. */
+.mode {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 13px;
+  background: var(--surface-0);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.mode[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree {
+  padding-bottom: 12px;
+}
+
+.component {
+  border-bottom: 1px solid var(--border);
+}
+
+.component.highlight > .row {
+  background: var(--accent-soft);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding-right: 6px;
+}
+
+.row:hover {
+  background: var(--surface-1);
+}
+
+/* One step of indentation per level of the tree. */
+.component > .row {
+  padding-left: 4px;
+  background: var(--surface-1);
+}
+.analysis > .row {
+  padding-left: 20px;
+}
+.container > .row {
+  padding-left: 36px;
+}
+.property > .row,
+.set > .row {
+  padding-left: 52px;
+}
+
+.twisty {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.twisty:disabled {
+  cursor: default;
+}
+
+.label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.label.static {
+  cursor: default;
+}
+
+.name {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.component > .row .name {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.kind {
+  flex: none;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.analysis-label,
+.container-label {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.container-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.count,
+.line {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  margin-left: auto;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+}
+
+.property .label {
+  align-items: flex-start;
+}
+
+.property app-state-icon {
+  margin-top: 2px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.property .name {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.set .label[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.set .label .codicon {
+  color: var(--text-faint);
+}
+
+.set .label[aria-pressed='true'] .codicon {
+  color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: 1px;
+}
+
+.action {
+  width: 26px;
+  height: 26px;
+}
+
+.none {
+  padding: 4px 12px 6px 78px;
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+
+@media (pointer: coarse) {
+  .row {
+    min-height: 38px;
+  }
+  .action,
+  .twisty {
+    width: 34px;
+    height: 34px;
+  }
+}

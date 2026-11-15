@@ -1,10 +1,23 @@
+import { State } from '../core/model';
+
 /**
  * Result icons, taken from the Kind 2 extension for VS Code
  * (vscode-kind2/icons). They use `currentColor`, so CSS decides the color.
  */
 
 export type IconName =
-  'passed' | 'failed' | 'unknown' | 'running' | 'pending' | 'errored' | 'stopped' | 'warning';
+  | 'passed'
+  | 'failed'
+  | 'unknown'
+  | 'running'
+  | 'pending'
+  | 'errored'
+  | 'stopped'
+  | 'warning'
+  | 'arrow';
+
+/** The color of an icon, as a CSS variable of `styles.css`. */
+export type Tone = 'passed' | 'failed' | 'unknown' | 'running' | 'muted';
 
 const CIRCLE =
   'M8.6 1c1.6.1 3.1.9 4.2 2 1.3 1.4 2 3.1 2 5.1 0 1.6-.6 3.1-1.6 4.4-1 1.2-2.4 2.1-4 2.4-1.6.3-3.2.1-4.6-.7-1.4-.8-2.5-2-3.1-3.5C.9 9.2.8 7.5 1.3 6c.5-1.6 1.4-2.9 2.8-3.8C5.4 1.3 7 .9 8.6 1zm.5 12.9c1.3-.3 2.5-1 3.4-2.1.8-1.1 1.3-2.4 1.2-3.8 0-1.6-.6-3.2-1.7-4.3-1-1-2.2-1.6-3.6-1.7-1.3-.1-2.7.2-3.8 1-1.1.8-1.9 1.9-2.3 3.3-.4 1.3-.4 2.7.2 4 .6 1.3 1.5 2.3 2.7 3 1.2.7 2.6.9 3.9.6z';
@@ -31,6 +44,56 @@ export const ICON_PATHS: Record<IconName, string[]> = {
   errored: [TRIANGLE],
   warning: [TRIANGLE],
   stopped: ['M6 6h4v4H6z', CIRCLE],
+  arrow: [
+    'M13.854 8.14576L8.854 3.14576C8.659 2.95076 8.342 2.95076 8.147 3.14576C7.952 3.34076 7.952 3.65776 8.147 3.85276L12.293 7.99876H2.5C2.224 7.99876 2 8.22276 2 8.49876C2 8.77476 2.224 8.99876 2.5 8.99876H12.293L8.147 13.1448C7.952 13.3398 7.952 13.6568 8.147 13.8518C8.245 13.9498 8.373 13.9978 8.501 13.9978C8.629 13.9978 8.757 13.9488 8.855 13.8518L13.855 8.85176C14.05 8.65676 14.05 8.33976 13.855 8.14476L13.854 8.14576Z',
+  ],
+};
+
+/** The icon and color of each state, as in `statePath` of the extension. */
+export function iconOf(state: State): { icon: IconName; tone: Tone } {
+  switch (state) {
+    case 'pending':
+      return { icon: 'pending', tone: 'muted' };
+    case 'running':
+      return { icon: 'running', tone: 'running' };
+    case 'passed':
+    case 'reachable':
+    case 'realizable':
+    case 'inputs realizable':
+    case 'contract realizable':
+    case 'type realizable':
+      return { icon: 'passed', tone: 'passed' };
+    case 'failed':
+    case 'unreachable':
+    case 'unrealizable':
+    case 'inputs unrealizable':
+    case 'contract unrealizable':
+    case 'type unrealizable':
+    case 'conflicting':
+      return { icon: 'failed', tone: 'failed' };
+    case 'unknown':
+      return { icon: 'unknown', tone: 'unknown' };
+    case 'stopped':
+      return { icon: 'stopped', tone: 'failed' };
+    case 'errored':
+      return { icon: 'errored', tone: 'failed' };
+    // The elements of an inductive validity core (green) and of a minimal cut set.
+    case 'ivc':
+      return { icon: 'arrow', tone: 'passed' };
+    case 'mcs property':
+      return { icon: 'arrow', tone: 'failed' };
+    case 'mcs cut':
+      return { icon: 'arrow', tone: 'unknown' };
+  }
+}
+
+/** The CSS color of a tone. */
+export const TONE_COLORS: Record<Tone, string> = {
+  passed: 'var(--passed)',
+  failed: 'var(--failed)',
+  unknown: 'var(--unknown)',
+  running: 'var(--running)',
+  muted: 'var(--text-faint)',
 };
 
 /** A standalone SVG image of an icon, for use as a CSS mask (the editor's glyph margin). */

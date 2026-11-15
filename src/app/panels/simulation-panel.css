@@ -9,13 +9,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 12px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-0);
 }
 
-.bar.counterexample {
+.bar.trace {
   background: color-mix(in srgb, var(--failed) 8%, var(--surface-0));
 }
 
@@ -30,18 +30,26 @@
   overflow-wrap: anywhere;
 }
 
-.steps {
+.field {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-right: 4px;
   color: var(--text-muted);
   font-size: 13px;
 }
 
-.steps .input {
-  width: 68px;
+.field .select,
+.field .input {
   height: calc(var(--control-height) - 6px);
+  color: var(--text);
+}
+
+.field .select {
+  max-width: 180px;
+}
+
+.columns {
+  width: 68px;
 }
 
 .legend {
@@ -60,10 +68,14 @@
   gap: 5px;
 }
 
-.legend .input {
+.legend .is-input {
   color: var(--accent);
 }
 
-.legend .output {
+.legend .is-output {
   color: var(--passed);
+}
+
+.hint {
+  font-size: 12.5px;
 }

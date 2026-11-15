@@ -1,34 +1,54 @@
 # kind2-webclient
 
-Web client for the [Kind 2](https://kind2-mc.github.io/kind2/) model checker:
-write Lustre, check its properties, look at counterexamples, simulate.
+Web client for the [Kind 2](https://kind2-mc.github.io/kind2/) model checker.
+It does in a browser what the
+[Kind 2 extension for VS Code](https://github.com/kind2-mc/vscode-kind2) does:
+check, simulate and explain each node of a Lustre program.
 
-Built with Angular 22 and Monaco, the editor of VS Code. It talks to
-[kind2-webservices](https://github.com/kind2-mc/kind2-webservices).
+Built with Angular 22 and Monaco, the editor of VS Code.
+
+## Servers
+
+The client talks to two servers.
+
+| Server | For | Default address |
+| --- | --- | --- |
+| [kind2-language-server](https://github.com/kind2-mc/kind2-language-server), through its WebSocket gateway | checks, simulations, errors while typing | `lsp`, next to the page |
+| [kind2-webservices](https://github.com/kind2-mc/kind2-webservices) | examples, shared programs | `/kindservices/` |
+
+Example: a page at `https://kind.cs.uiowa.edu/app/` uses
+`wss://kind.cs.uiowa.edu/app/lsp` and `https://kind.cs.uiowa.edu/kindservices/`.
 
 ## Run it locally
 
 ```sh
 npm install
-npm run backend    # terminal 1: web service at http://localhost:8080/kindservices/
+npm run backend    # terminal 1: both servers
 npm start          # terminal 2: client at http://localhost:4200/
 ```
 
-`npm run backend` needs Java and Maven. It downloads the latest Kind 2 release,
-Z3 and Tomcat 9 into `.backend/` (nothing is built from source except the web
-service), then builds and runs `../kind2-webservices`.
+`npm run backend` needs Java, Maven and Node. It downloads prebuilt releases of
+Kind 2, Z3, Tomcat 9 and the language server into `.backend/`, builds
+`../kind2-webservices`, and runs:
+
+```
+http://localhost:8080/kindservices/    kind2-webservices
+ws://localhost:3001/lsp                the language server, behind scripts/lsp-gateway.mjs
+```
 
 ```sh
-KIND2_VERSION=3.0.0 npm run backend                          # a specific Kind 2
+KIND2_VERSION=3.0.0 npm run backend                # a release of Kind 2 instead of the main branch
+LSP_VERSION=0.11.0 npm run backend                 # a release of the language server
 KIND2_WEBSERVICES_DIR=~/src/kind2-webservices npm run backend
-rm -rf .backend/kind2 && npm run backend                     # upgrade Kind 2
+rm -rf .backend/kind2 && npm run backend           # download Kind 2 again
 ```
 
-No local web service? Send the requests to a deployed one, in `proxy.conf.json`:
+Kind 2 defaults to `latest`, the build of its main branch: the language server
+uses options that Kind 2 v3.0.0 does not have.
 
-```json
-{ "/kindservices": { "target": "https://kind.cs.uiowa.edu", "secure": true, "changeOrigin": true } }
-```
+`scripts/lsp-gateway.mjs` is for your own machine only. It runs Kind 2
+directly; the gateway of kind2-language-server, used in production, runs it in
+a Docker container (safe mode).
 
 ## Test
 
@@ -53,13 +73,20 @@ Copy the content of `dist/kind2-webclient/browser/` to the web server, in the
 same directory as before (`webapps/app` of Tomcat on milner). The app works
 from any path.
 
-The address of the web service is in `environment.js`, next to `index.html`.
+The addresses of the servers are in `environment.js`, next to `index.html`.
 Edit it on the server; no rebuild is needed.
 
 ```js
-window.kindEnvironment = { apiUrl: '/kindservices/' };      // production (default)
-window.kindEnvironment = { apiUrl: '/kindservices-dev/' };  // development services
+window.kindEnvironment = {
+  apiUrl: '/kindservices/',                    // or '/kindservices-dev/'
+  lspUrl: 'lsp',                               // or 'wss://kind.cs.uiowa.edu/app/lsp'
+};
 ```
+
+The gateway of the language server must:
+
+- allow the origin of the page. Example: `KIND2_ALLOWED_ORIGINS=https://kind.cs.uiowa.edu`
+- run a build of Kind 2 from its main branch (see above)
 
 ## Links
 
@@ -70,19 +97,47 @@ https://kind.cs.uiowa.edu/app/#examples/StopwatchSpec    an example
 https://kind.cs.uiowa.edu/app/#temp_1b2c3d...            a shared program
 ```
 
+## Features of the VS Code extension
+
+| VS Code extension | Here |
+| --- | --- |
+| Code lenses: Check Properties, Check Minimal Cut Set, Check Realizability, Simulate, Raw Output, Show in Explorer, Cancel | the same lenses, above each component |
+| "Properties" view: component > analysis > property | Properties tab |
+| Show trace (counterexample, deadlock) | the icon next to a property or analysis |
+| Merit assignment (IVC), blame assignment (MCS) | under the analysis; the selected set is marked in the editor |
+| Result icons in the margin | the same icons |
+| Simulation view, with enum, record and array inputs | Simulation tab |
+| "Kind 2 Settings" view and `kind2.*` settings | Settings tab |
+| Errors while typing, outline, go to definition | the same: squiggles, `Ctrl+Shift+O`, `F12` |
+| Lustre grammar, brackets, `let ... tel` snippet | the same files |
+
+Not the same:
+
+- **Raw Output** shows the results as JSON. VS Code runs Kind 2 in a terminal;
+  a browser has none.
+- **Paths** (`kind2_path`, solver executables, `output_dir`) and the options
+  that only write files on the server (`testgen`, `certif`) have no setting:
+  a public server ignores them.
+- **`include`** of other files does not work: the page has one program.
+
+Added here: the **Check** button checks every node that no other node calls,
+like running `kind2 file.lus`.
+
 ## Code
 
 ```
-src/app/core/       state and logic: web service client, results, simulation, options
-src/app/editor/     the Monaco editor and Lustre highlighting
-src/app/panels/     examples, results, simulation, log, options
-src/app/ui/         result icons
-e2e/                end-to-end tests
-scripts/backend.sh  local web service
+src/app/core/        state and logic
+  lsp/               connection to the language server
+  kind2.ts           components, checks, traces (Kind2.ts of the extension)
+  model.ts           results (treeNode.ts of the extension)
+  interpretation.ts  simulation (the interpreter of the extension)
+  settings.ts        the kind2.* settings of the extension
+src/app/editor/      the Monaco editor, Lustre highlighting, code lenses
+src/app/panels/      examples, properties, simulation, log, settings
+src/app/ui/          result icons
+e2e/                 end-to-end tests
+scripts/             local servers
 ```
-
-The results tree, the result icons and the simulation table follow the
-[Kind 2 extension for VS Code](https://github.com/kind2-mc/vscode-kind2).
 
 ## Editor
 
@@ -100,9 +155,8 @@ DOMPurify 3.4.17. The latest stable release, 0.57.0, bundles 3.4.15, which
 npm install --save-exact monaco-editor@latest && npm audit
 ```
 
-## Known issue
+## Known issues
 
-Kind 2 v3.0.0 crashes when it interprets zero steps of a node that has a
-contract or a subrange type, so `parseCode` answers 500 for programs like
-`StopwatchSpec`. The client then asks for a one-step simulation instead
-(`discoverSignals` in `src/app/core/workspace.ts`).
+Six examples of kind2-webservices do not parse with the main branch of Kind 2:
+`5810`, `Alur`, `Array`, `Const123`, `Factorial`, `Fibonacci`. Example:
+`_` as a variable name is no longer accepted.
