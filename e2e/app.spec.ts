@@ -272,6 +272,25 @@ test.describe('editor', () => {
     await expect(page.locator('.statusbar')).toContainText('Ln 1,');
   });
 
+  test('draws the right-click menu with a background, over the results', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'needs a mouse');
+    await type(page, VALID);
+    const editor = await page.locator('.editor-pane').boundingBox();
+    // Near the right edge, so that the menu spreads over the results panel.
+    await page.mouse.click(editor!.x + editor!.width - 40, editor!.y + 40, { button: 'right' });
+    // Monaco draws the menu in a shadow root, where only its theme variables reach.
+    const background = await page.waitForFunction(() => {
+      const menu = document
+        .querySelector('.shadow-root-host')
+        ?.shadowRoot?.querySelector('.monaco-menu-container > .monaco-scrollable-element');
+      return menu ? getComputedStyle(menu).backgroundColor : null;
+    });
+    expect(await background.jsonValue()).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
   test('highlights Lustre with the grammar of the VS Code extension', async ({ page }) => {
     await type(page, VALID);
     const color = (text: string) =>

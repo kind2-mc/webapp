@@ -64,7 +64,11 @@ function installGlyphStyles(): void {
   selector: 'app-code-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div #host class="host"></div>
+    <!--
+      Monaco opens its menus inside this element, outside the editor that
+      carries its theme colors. "monaco-component" gives them those colors.
+    -->
+    <div #host class="host monaco-component"></div>
     @switch (state()) {
       @case ('loading') {
         <div class="veil"><span class="spinner"></span> Loading the editor…</div>

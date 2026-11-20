@@ -44,7 +44,8 @@ rm -rf .backend/kind2 && npm run backend           # download Kind 2 again
 ```
 
 Kind 2 defaults to `latest`, the build of its main branch: the language server
-uses options that Kind 2 v3.0.0 does not have.
+passes `-ijson` on every run, and `--no_include` in safe mode. Kind 2 v3.0.0 has
+neither.
 
 `scripts/lsp-gateway.mjs` is for your own machine only. It runs Kind 2
 directly; the gateway of kind2-language-server, used in production, runs it in
@@ -61,6 +62,13 @@ npm run e2e                        # end-to-end tests, need `npm run backend`
 ```sh
 PW_CHANNEL=chrome npm run e2e                        # use the installed Chrome
 BASE_URL=http://localhost:8080/app/ npm run e2e      # test a deployed copy
+```
+
+Check a language server gateway, as a page of a given origin would use it:
+
+```sh
+node scripts/lsp-probe.mjs                                                          # the local one
+node scripts/lsp-probe.mjs wss://kind.cs.uiowa.edu/app/lsp https://kind.cs.uiowa.edu
 ```
 
 ## Deploy

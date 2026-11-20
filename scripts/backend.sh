@@ -51,8 +51,8 @@ esac
 download() { echo "downloading $1"; curl --fail --location --silent --show-error -o "$2" "$1"; }
 
 # --- Kind 2 (prebuilt release) ------------------------------------------------
-# "latest" is the build of the main branch. The language server needs it: it
-# uses options that Kind 2 v3.0.0 does not have (for example --no_include).
+# "latest" is the build of the main branch. The language server needs it: every
+# run passes -ijson, and safe mode adds --no_include; Kind 2 v3.0.0 has neither.
 KIND2="$BACKEND/kind2/kind2"
 if [ ! -x "$KIND2" ]; then
   if [ "$KIND2_VERSION" = latest ]; then
