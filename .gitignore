@@ -49,3 +49,7 @@ Thumbs.db
 # Playwright
 /test-results
 /playwright-report
+
+# Builds of Kind 2 and cvc5 for WebAssembly (scripts/build-kind2-wasm.sh)
+/.cache
+/public/kind2

@@ -71,6 +71,41 @@ node scripts/lsp-probe.mjs                                                      
 node scripts/lsp-probe.mjs wss://kind.cs.uiowa.edu/app/lsp https://kind.cs.uiowa.edu
 ```
 
+## Kind 2 in WebAssembly
+
+`scripts/build-kind2-wasm.sh` builds Kind 2 and cvc5 for WebAssembly into
+`public/kind2/`, from source. It needs [opam](https://opam.ocaml.org); it
+installs OCaml, wasm_of_ocaml and Emscripten into `.cache/`. The first build
+takes about 40 minutes.
+
+```sh
+scripts/build-kind2-wasm.sh
+node scripts/kind2-wasm/run-kind2.cjs public/kind2 --timeout 60 .cache/src/kind2/examples/two_counters.lus
+# <Success> Property InvProp[L24C3] is valid by inductive step after 0.682s.
+```
+
+In a page, `public/kind2/worker.js` runs Kind 2 once:
+
+```js
+const worker = new Worker('kind2/worker.js');
+worker.onmessage = ({ data }) => console.log(data);   // { type: 'output', text }, then { type: 'exit', code }
+worker.postMessage({ args: ['-json', '/input.lus'], files: { '/input.lus': program } });
+```
+
+| Native Kind 2 | In WebAssembly (`scripts/kind2-wasm/`) |
+| --- | --- |
+| Starts cvc5 or Z3 processes | cvc5 is a library in the same worker (`cvc5-text.cpp`, `Cvc5Wasm`) |
+| Runs its engines in parallel domains | The engines take turns, as fibers (`Fibers`, `Domain`, `Thread`) |
+| Stops at a timeout with `SIGALRM` | The supervisor checks the clock; each check has a time limit |
+
+`kind2.patch` holds the changes to Kind 2. To check that it answers as native
+Kind 2 on Kind 2's regression tests:
+
+```sh
+NATIVE=path/to/kind2 CVC5=path/to/cvc5 scripts/kind2-wasm/compare-kind2.sh
+# success/arrays.lus    0  0.4s   0  1.1s  SAME
+```
+
 ## Deploy
 
 ```sh

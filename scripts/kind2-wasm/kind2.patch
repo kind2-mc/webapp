@@ -1,0 +1,328 @@
+diff --git a/src/dune b/src/dune
+index dd7d9d4..b03145b 100644
+--- a/src/dune
++++ b/src/dune
+@@ -1,6 +1,7 @@
+ (executable
+  (package kind2)
+  (public_name kind2)
++ (modes byte exe)
+  (libraries kind2dev)
+  (modules kind2)
+  (flags (:standard (:include linking-flags.sexp)))
+@@ -22,7 +23,7 @@
+ (library
+  (name kind2dev)
+  (foreign_stubs (language c) (names kind2_stubs))
+- (libraries dune-build-info num str threads yojson menhirLib)
++ (libraries dune-build-info num str unix js_of_ocaml yojson menhirLib)
+  (modules
+   (:standard \ C2Icnf kind2 moxi))
+  (modules_without_implementation solverSig)
+diff --git a/src/flags.ml b/src/flags.ml
+index 61ac1cd..6c15800 100644
+--- a/src/flags.ml
++++ b/src/flags.ml
+@@ -458,8 +458,8 @@ module Smt = struct
+ 
+ 
+   let find_solver ?(filetype="executable") ~fail name bin =
+-    (* Check if solver execdutable is on the path *)
+-    try find_on_path bin with
++    (* WebAssembly: cvc5 is the solver in this worker, and the only one *)
++    try if name = "cvc5" then bin else raise Not_found with
+     | Not_found when fail ->
+       let msg = Format.sprintf "%s %s %s not found." name filetype bin in
+       Log.log L_fatal "@[<v>%s@]" msg;
+diff --git a/src/invarManager.ml b/src/invarManager.ml
+index a1d4ee7..07d5a2c 100644
+--- a/src/invarManager.ml
++++ b/src/invarManager.ml
+@@ -157,7 +157,7 @@ let handle_events input_sys aparam trans_sys =
+            polling loop; a query to a solver is a process to start and
+            wait for, and a round can bring dozens of counterexamples at
+            once, so the clock is looked at before each. *)
+-        ( if Sys.win32 then
++        ( if true (* WebAssembly: no SIGALRM, as on Windows *) then
+             let timeout = Flags.timeout_wall () in
+             Stat.update_time Stat.total_time ;
+             if timeout > 0. && Stat.get_float Stat.total_time > timeout then
+@@ -424,7 +424,7 @@ let rec loop
+ 
+   (* On Windows there is no SIGALRM-based wall clock timeout: enforce
+      it here. [handle_events] has just refreshed the total time. *)
+-  ( if Sys.win32 then
++  ( if true (* WebAssembly: no SIGALRM, as on Windows *) then
+       let timeout = Flags.timeout_wall () in
+       if timeout > 0. && Stat.get_float Stat.total_time > timeout then
+         raise TimeoutWall ) ;
+diff --git a/src/messaging.ml b/src/messaging.ml
+index b4d78da..ae7ad1a 100644
+--- a/src/messaging.ml
++++ b/src/messaging.ml
+@@ -334,7 +334,11 @@ struct
+     match get_role () with
+     | Uninitialized -> raise NotInitialized
+     | Supervisor -> drain im_inbox
+-    | Worker ep -> drain ep.ep_inbox
++    | Worker ep ->
++      (* WebAssembly: an engine is a fiber, which lets the others run where
++         it polls for messages *)
++      Fibers.yield () ;
++      drain ep.ep_inbox
+ 
+   (* Block until a message is queued for the calling domain. Any event
+      a domain may wait for arrives as a message, including termination
+@@ -355,7 +359,7 @@ struct
+     match get_role () with
+     | Uninitialized -> false
+     | Supervisor -> mailbox_exists is_term im_inbox
+-    | Worker ep -> mailbox_exists is_term ep.ep_inbox
++    | Worker ep -> Fibers.yield () ; mailbox_exists is_term ep.ep_inbox
+ 
+ 
+   (* ******************************************************************** *)
+diff --git a/src/smt/SMTLIBSolver.ml b/src/smt/SMTLIBSolver.ml
+index ffa1918..9e3f46f 100644
+--- a/src/smt/SMTLIBSolver.ml
++++ b/src/smt/SMTLIBSolver.ml
+@@ -454,19 +454,9 @@ module Make (Driver : SMTLIBSolverDriver) : SolverSig.S = struct
+       |> ignore ;
+       Atomic.get solver_exit
+     in
+-    let rec poll polls =
+-      match Atomic.get solver_exit with
+-      | Some _ as exited -> exited
+-      | None ->
+-        match Unix.waitpid [Unix.WNOHANG] solver_pid with
+-        | 0, _ when polls > 0 -> minisleep interval ; poll (polls - 1)
+-        | 0, _ -> None
+-        | _, status -> record (string_of_process_status status)
+-        | exception Unix.Unix_error (Unix.ECHILD, _, _) ->
+-          record "was reaped already"
+-        | exception Unix.Unix_error _ -> None
+-    in
+-    poll polls
++    (* WebAssembly: cvc5 is a library in this worker, not a process *)
++    ignore (record, polls, interval, solver_pid) ;
++    Atomic.get solver_exit
+ 
+   (* How the solver process ended, if it has. A process that dies closes
+      its pipes before it can be waited for, so a command that fails on
+@@ -476,36 +466,33 @@ module Make (Driver : SMTLIBSolverDriver) : SolverSig.S = struct
+   (* Send the command to the solver instance *)
+   let send_command
+       cmd_type
+-      ({ solver_stdin; solver_stderr } as solver)
++      ({ solver_pid; solver_stderr } as solver)
+       command 
+       timeout = 
+ 
+-    let err_p1 = Unix.((fstat solver_stderr).st_size) in
++    (* WebAssembly: the command goes to cvc5 in this worker *)
++    let err_p1 = 0 in
+     
+     try
+ 
+-    (* Get an output channel to write to solver's stdin *)
+-    let solver_stdin_ch = Unix.out_channel_of_descr solver_stdin in
+-
+-    (* Get a pretty-printing formatter writing to solver's stdin *)
+-    let solver_stdin_formatter = 
+-      Format.formatter_of_out_channel solver_stdin_ch 
+-    in
+-
+-    (* Send command to solver *)
+-    Format.pp_print_string solver_stdin_formatter command;
+-
+-    (* Print newline and flush formatter *)
+-    Format.pp_print_newline solver_stdin_formatter ();
++    Cvc5Wasm.send solver_pid command ;
+ 
+     (* Wait for response without timeout *)
+     let res = get_any_response solver timeout cmd_type in
+ 
++    Cvc5Wasm.drop_unread solver_pid ;
++
++    (* WebAssembly: an engine is a fiber, which lets the others run after
++       each check, as they would run in parallel *)
++    if Fibers.in_fiber () && String.starts_with ~prefix:"(check-sat" command then
++      Fibers.yield () ;
++
+     (* Return response *)
+     res
+ 
+     with e ->
+-      let err_p2 = Unix.((fstat solver_stderr).st_size) in
++      let err_p2 = 0 in
++      ignore solver_stderr ;
+       let len = err_p2 - err_p1 in
+       let err_msg () =
+         let buf = Bytes.create err_p2 in
+@@ -593,8 +580,28 @@ module Make (Driver : SMTLIBSolverDriver) : SolverSig.S = struct
+   (* Commands                                                              *)
+   (* ********************************************************************* *)
+ 
++  (* WebAssembly: whether the logic of each instance allows uninterpreted
++     sorts. The abstract types to declare come from a weak table of all the
++     types alive (Type.get_all_abstr_types). Natively the collector has
++     removed those no term refers to any more, such as the parameter T of a
++     polymorphic type once it is instantiated; in WebAssembly the weak table
++     keeps them. A logic that Kind 2 inferred without uninterpreted sorts
++     uses none, and cvc5 refuses their declaration there: it is skipped. *)
++  let free_sorts_allowed : (int, bool) Hashtbl.t = Hashtbl.create 16
++
++  let allows_free_sorts = function
++    | `None | `SMTLogic _ -> true
++    | `Inferred l ->
++      let open TermLib.FeatureSet in
++      mem TermLib.UF l || mem TermLib.A l || mem TermLib.DT l || mem TermLib.RF l
++
+   (* Declare a new sort symbol *)
+   let declare_sort solver sort = match Type.node_of_type sort with
++    | Type.Abstr _
++      when not (Option.value ~default:true
++                  (Hashtbl.find_opt free_sorts_allowed solver.solver_pid)) ->
++      `Success
++
+     | Type.Abstr _ ->
+ 
+       let cmd =
+@@ -1048,31 +1055,16 @@ module Make (Driver : SMTLIBSolverDriver) : SolverSig.S = struct
+        is every later solver inheriting the pipes of every earlier
+        one. A solver holding the write end of a pipe of a solver that
+        has died keeps Kind 2 from ever reading the end of its output. *)
+-    let solver_stdin_in, solver_stdin_out = pipe_for_child () in
+-    let solver_stdout_in, solver_stdout_out = pipe_for_child () in
+-    let solver_stderr_in, solver_stderr_out = pipe_for_child () in
+-    
+-    (* Create solver process *)
+-    let solver_pid = 
+-      Unix.create_process 
+-        solver_executable 
+-        solver_cmd 
+-        solver_stdin_in
+-        solver_stdout_out
+-        solver_stderr_out
+-    in
+-    
+-    (* Close our end of the pipe which has been duplicated by the
+-       process *)
+-    Unix.close solver_stdin_in;
+-    Unix.close solver_stdout_out; 
+-    Unix.close solver_stderr_out; 
+-    
+-    (* Get an output channel to read from solver's stdout *)
+-    let solver_stdout_ch = Unix.in_channel_of_descr solver_stdout_in in
+-    
+-    (* Create a lexing buffer on solver's stdout *)
+-    let solver_lexbuf = Lexing.from_channel solver_stdout_ch in
++    (* WebAssembly: an instance of cvc5 in this worker, which answers as
++       the process did on its standard output *)
++    ignore solver_executable ;
++    let conn = Cvc5Wasm.connect solver_cmd in
++    let solver_pid = Cvc5Wasm.id conn in
++    Hashtbl.replace free_sorts_allowed solver_pid (allows_free_sorts logic) ;
++    let solver_stdin_out = Cvc5Wasm.no_descr in
++    let solver_stdout_in = Cvc5Wasm.no_descr in
++    let solver_stderr_in = Cvc5Wasm.no_descr in
++    let solver_lexbuf = Lexing.from_function (Cvc5Wasm.refill conn) in
+     
+     (* Create trace functions *)
+     let trace_ppf = create_trace_ppf id in
+@@ -1151,10 +1143,9 @@ module Make (Driver : SMTLIBSolverDriver) : SolverSig.S = struct
+ 
+ 
+   (* Close the file descriptors of the pipes to the solver *)
+-  let close_channels { solver_stdin ; solver_stdout ; solver_stderr } =
+-    Unix.close solver_stdin ;
+-    Unix.close solver_stdout ;
+-    Unix.close solver_stderr
++  let close_channels { solver_pid } =
++    (* WebAssembly: the instance of cvc5 *)
++    Cvc5Wasm.delete solver_pid
+ 
+   (* Delete the solver instance by sending the exit command and wait for
+      the solver process to exit *)
+@@ -1193,25 +1184,8 @@ module Make (Driver : SMTLIBSolverDriver) : SolverSig.S = struct
+        of an engine that will not stop on its own, from another domain,
+        and reaps them. It is not signalled then, as its PID may be
+        another process's. *)
+-    let exited =
+-      match reap ~polls:10 ~interval:0.01 solver with
+-      | Some _ as exited -> exited
+-      | None ->
+-        (* Unix leaves a child that has exited as a zombie, which can
+-           still be signalled and waited for; Windows keeps nothing of
+-           it, and the kill fails. *)
+-        ( try Unix.kill solver_pid Sys.sigkill with
+-          | Unix.Unix_error (Unix.ESRCH, _, _) -> () ) ;
+-        ( match Unix.waitpid [] solver_pid with
+-          | _, status ->
+-            Atomic.compare_and_set solver.solver_exit None
+-              (Some
+-                 (solver.solver_config.solver_cmd.(0) ^ " "
+-                  ^ string_of_process_status status))
+-            |> ignore
+-          | exception Unix.Unix_error (Unix.ECHILD, _, _) -> () ) ;
+-        Atomic.get solver.solver_exit
+-    in
++    (* WebAssembly: no process to wait for *)
++    let exited = Atomic.get solver.solver_exit in
+     Option.iter (Debug.smt "Solver %s") exited ;
+ 
+     close_channels solver
+@@ -1230,7 +1204,9 @@ module Make (Driver : SMTLIBSolverDriver) : SolverSig.S = struct
+      process is reaped right away. *)
+   let kill_instance ({ solver_pid ; solver_exit } as solver) =
+     if Atomic.get solver_exit = None then (
+-      ( try Unix.kill solver_pid Sys.sigkill with _ -> () ) ;
++      (* WebAssembly: the instance of cvc5 is deleted; the engine using it
++         fails on its next command and unwinds *)
++      Cvc5Wasm.delete solver_pid ;
+       (* Reap without blocking: this runs while an analysis is being torn
+          down, possibly from a domain other than the one that owns the
+          solver, and must never be the reason the supervisor waits. A
+diff --git a/src/terms/termLib.ml b/src/terms/termLib.ml
+index 4d3ea3a..2216d33 100644
+--- a/src/terms/termLib.ml
++++ b/src/terms/termLib.ml
+@@ -386,10 +386,8 @@ module Signals = struct
+      platform. Windows only supports the signals of the C runtime;
+      installing a handler for the others raises Invalid_argument. The
+      functions below are no-ops for a signal that is not available. *)
+-  let signal_available s =
+-    not Sys.win32
+-    || s = Sys.sigint || s = Sys.sigterm || s = Sys.sigabrt
+-    || s = Sys.sigfpe || s = Sys.sigill || s = Sys.sigsegv
++  (* WebAssembly: no signals *)
++  let signal_available _ = false
+ 
+   (* Sets the handler to ignore for some signal. *)
+   let ignore_sig s =
+@@ -498,8 +496,11 @@ module Signals = struct
+      SIGALRM: the wall clock timeout is enforced by the polling loop of
+      the supervisor instead. *)
+   let set_timeout_value ?(interval = 0.) value =
++    (* WebAssembly: the calls to cvc5 stop at the timeout (Cvc5Wasm) *)
++    Cvc5Wasm.set_deadline value ;
+     set_sigalrm_timeout () ;
+-    if not Sys.win32 then
++    (* WebAssembly: no timers, as on Windows *)
++    if false then
+       (* Set timer. *)
+       Unix.setitimer
+         Unix.ITIMER_REAL
+diff --git a/src/utils/lib.ml b/src/utils/lib.ml
+index 5ecd0ee..adc870d 100644
+--- a/src/utils/lib.ml
++++ b/src/utils/lib.ml
+@@ -1600,6 +1600,8 @@ let files_cat_open ?(add_prefix=fun _ -> ()) files output_name =
+ 
+ (* Captures the output and exit status of a unix command : aux func *)
+ let syscall cmd =
++  (* WebAssembly: no processes. Kind 2 runs `cvc5 --version`. *)
++  if true then (if Str.string_match (Str.regexp ".*cvc5") cmd 0 then Cvc5Wasm.version () else "") else
+   let so, si, se = Unix.open_process_full cmd (Unix.environment ()) in
+   let buf = Buffer.create 16 in
+   (try
