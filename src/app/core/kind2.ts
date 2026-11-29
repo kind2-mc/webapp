@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { KIND_ENVIRONMENT } from './config';
+import { Engine, KIND_ENVIRONMENT } from './config';
 import {
   DEFAULT_COLUMNS,
   MAX_COLUMNS,
@@ -13,6 +13,7 @@ import {
   withColumns,
   withValue,
 } from './interpretation';
+import { BrowserServer } from './lsp/browser-server';
 import { JsonRpc, REQUEST_CANCELLED, RpcError, openSocket } from './lsp/json-rpc';
 import {
   LspDiagnostic,
@@ -39,6 +40,7 @@ import {
 } from './model';
 import { mainComponent, topLevelComponents } from './roots';
 import { Settings, toServerConfiguration } from './settings';
+import { readStored, writeStored } from './storage';
 
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 export type Analysis = 'check' | 'minimalCutSet' | 'realizability';
@@ -72,6 +74,7 @@ const URI = 'inmemory://kind2/program.lus';
 const SYNC_DELAY_MS = 200;
 const MAX_RECONNECTS = 5;
 const MAX_LOG_LINES = 300;
+const ENGINE_KEY = 'kind2.engine';
 
 function toProblem(diagnostic: LspDiagnostic): Problem {
   const { start, end } = diagnostic.range;
@@ -96,8 +99,12 @@ function toProblem(diagnostic: LspDiagnostic): Problem {
  */
 @Injectable({ providedIn: 'root' })
 export class Kind2 {
-  private readonly url = inject(KIND_ENVIRONMENT).lspUrl;
+  private readonly environment = inject(KIND_ENVIRONMENT);
+  private readonly url = this.environment.lspUrl;
   private readonly settings = inject(Settings);
+
+  /** Where Kind 2 runs: the language server, or this browser (WebAssembly). */
+  readonly engine = signal<Engine>(readStored<Engine>(ENGINE_KEY) ?? this.environment.engine);
 
   readonly connection = signal<ConnectionState>('connecting');
   /** The nodes, functions, types and constants of the program, with their results. */
@@ -156,6 +163,21 @@ export class Kind2 {
     void this.connect();
   }
 
+  /** Runs Kind 2 elsewhere: the program is opened there, and its results are computed again. */
+  setEngine(engine: Engine): void {
+    if (engine === this.engine()) {
+      return;
+    }
+    this.engine.set(engine);
+    writeStored(ENGINE_KEY, engine);
+    this.cancelAll();
+    // Not an outage: no attempts to reconnect to the previous one.
+    const rpc = this.rpc;
+    this.rpc = null;
+    rpc?.close();
+    this.reconnect();
+  }
+
   /** Tries again after the connection was lost. */
   reconnect(): void {
     this.reconnects = 0;
@@ -166,7 +188,14 @@ export class Kind2 {
     clearTimeout(this.reconnectTimer);
     this.connection.set('connecting');
     try {
-      const rpc = new JsonRpc(await openSocket(this.url));
+      const engine = this.engine();
+      const rpc = new JsonRpc(
+        engine === 'browser' ? new BrowserServer() : await openSocket(this.url),
+      );
+      if (engine !== this.engine()) {
+        rpc.close();
+        return;
+      }
       this.listen(rpc);
       rpc.onClose = () => this.onDisconnected(rpc);
       await rpc.request('initialize', {

@@ -41,6 +41,10 @@ async function check(page: Page): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
+  // KIND2_ENGINE=browser: Kind 2 in WebAssembly instead of the server (public/kind2/)
+  if (process.env['KIND2_ENGINE'] === 'browser') {
+    await page.addInitScript(() => localStorage.setItem('kind2.engine', '"browser"'));
+  }
   await page.goto('./');
   await expect(lines(page)).toBeVisible();
   await expect(page.locator('.statusbar .server')).toContainText('Kind 2');
@@ -138,6 +142,10 @@ test.describe('checking', () => {
   });
 
   test('finds minimal cut sets (blame assignment)', async ({ page }) => {
+    test.skip(
+      process.env['KIND2_ENGINE'] === 'browser',
+      'Kind 2 finds this cut set with Z3; with cvc5, the solver in the browser, it finds none',
+    );
     await type(page, PROGRAM);
     await tree(page).getByRole('button', { name: 'Check Minimal Cut Set: Top' }).click();
     await expect(component(page, 'Top')).toContainText('Blame Assignment');

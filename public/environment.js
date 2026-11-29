@@ -11,8 +11,14 @@
  *
  *   'lsp'                                 next to this page: https://host/app/ -> wss://host/app/lsp
  *   'wss://kind.cs.uiowa.edu/app/lsp'     another host (it must allow this page's origin)
+ *
+ * engine is where Kind 2 runs until the user chooses another place:
+ *
+ *   'server'     the language server, at lspUrl
+ *   'browser'    Kind 2 in WebAssembly, in kind2/ next to this page (scripts/build-kind2-wasm.sh)
  */
 window.kindEnvironment = {
   apiUrl: '/kindservices/',
   lspUrl: 'lsp',
+  engine: 'server',
 };

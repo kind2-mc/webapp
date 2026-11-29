@@ -58,6 +58,41 @@
   white-space: nowrap;
 }
 
+/* Where Kind 2 runs: two buttons, one pressed */
+.engine {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.engine button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: calc(var(--control-height) - 6px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.engine button[aria-checked='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .engine span {
+    display: none;
+  }
+}
+
 .file-actions {
   display: flex;
   gap: 2px;
@@ -436,8 +471,9 @@
     padding: 0 6px;
   }
 
-  /* File actions move into the "more" menu. */
-  .file-actions {
+  /* File actions, and where Kind 2 runs, move into the "more" menu. */
+  .file-actions,
+  .engine {
     display: none;
   }
 

@@ -6,7 +6,14 @@ export interface KindEnvironment {
   apiUrl: string;
   /** WebSocket URL of the Kind 2 language server gateway, e.g. `wss://host/app/lsp`. */
   lspUrl: string;
+  /**
+   * Where Kind 2 runs until the user chooses: `server`, the language server,
+   * or `browser`, Kind 2 in WebAssembly (public/kind2/).
+   */
+  engine: Engine;
 }
+
+export type Engine = 'server' | 'browser';
 
 declare global {
   interface Window {
@@ -46,6 +53,7 @@ export const KIND_ENVIRONMENT = new InjectionToken<KindEnvironment>('KIND_ENVIRO
     return {
       apiUrl: normalizeApiUrl(env?.apiUrl),
       lspUrl: resolveLspUrl(env?.lspUrl, document.baseURI),
+      engine: env?.engine === 'browser' ? 'browser' : 'server',
     };
   },
 });

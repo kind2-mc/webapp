@@ -84,12 +84,13 @@ node scripts/kind2-wasm/run-kind2.cjs public/kind2 --timeout 60 .cache/src/kind2
 # <Success> Property InvProp[L24C3] is valid by inductive step after 0.682s.
 ```
 
-In a page, `public/kind2/worker.js` runs Kind 2 once:
+**Browser** in the header runs Kind 2 there instead of on the language server:
+`src/app/core/lsp/browser-server.ts` answers the requests of the client as the
+server does, and runs Kind 2 in a Web Worker for each (`public/kind2/worker.js`).
+`engine` in `environment.js` chooses where Kind 2 runs until the user does.
 
-```js
-const worker = new Worker('kind2/worker.js');
-worker.onmessage = ({ data }) => console.log(data);   // { type: 'output', text }, then { type: 'exit', code }
-worker.postMessage({ args: ['-json', '/input.lus'], files: { '/input.lus': program } });
+```sh
+KIND2_ENGINE=browser npm run e2e     # the end-to-end tests, with Kind 2 in the browser
 ```
 
 | Native Kind 2 | In WebAssembly (`scripts/kind2-wasm/`) |
@@ -105,6 +106,11 @@ Kind 2 on Kind 2's regression tests:
 NATIVE=path/to/kind2 CVC5=path/to/cvc5 scripts/kind2-wasm/compare-kind2.sh
 # success/arrays.lus    0  0.4s   0  1.1s  SAME
 ```
+
+On the 1,218 programs, with a timeout of 20 s, 1,180 get the same result. 18
+get the expected result in WebAssembly and not natively, 20 natively and not in
+WebAssembly, which ran out of time: it takes about 6 times as long. The cut set
+searches that Kind 2 completes with Z3 it may not complete with cvc5.
 
 ## Deploy
 
