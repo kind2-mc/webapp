@@ -12,7 +12,7 @@ import { REQUEST_CANCELLED, RpcSocket } from './json-rpc';
  *
  * Kind 2 reads the program from the file /input.lus. Its arguments are those
  * of the server (Kind2LanguageServer.getCheckKind2Api, with the settings of
- * `workspace/configuration`), with cvc5 as the solver: the only one here.
+ * `workspace/configuration`), with cvc5 or Z3 as the solver: the two here.
  */
 
 const INPUT = '/input.lus';
@@ -69,8 +69,16 @@ export function presetArgs(config: Config): string[] {
   const args = ['-ijson'];
   const level = String(config['log_level'] ?? 'note').toUpperCase();
   if (LOG_LEVELS[level]) args.push(LOG_LEVELS[level]);
-  args.push('--smt_solver', 'cvc5');
+  args.push('--smt_solver', browserSolver(config.smt?.smt_solver));
   return args;
+}
+
+/**
+ * The solver of a run in the browser: Z3 if it is the one chosen, cvc5
+ * otherwise, as the others are not in the browser.
+ */
+export function browserSolver(chosen: string | undefined): 'cvc5' | 'Z3' {
+  return chosen?.toLowerCase() === 'z3' ? 'Z3' : 'cvc5';
 }
 
 /**

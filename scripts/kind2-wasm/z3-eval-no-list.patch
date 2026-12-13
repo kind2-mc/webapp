@@ -1,0 +1,13 @@
+diff -ru a/src/api/api_parsers.cpp b/src/api/api_parsers.cpp
+--- a/src/api/api_parsers.cpp
++++ b/src/api/api_parsers.cpp
+@@ -245,7 +245,8 @@
+             install_proof_cmds(*ctx);
+             install_opt_cmds(*ctx);
+             install_smt2_extra_cmds(*ctx);
+-            ctx->register_plist();
++            // No predefined List sort, as in z3 after set-logic: a program
++            // may declare its own List.
+             ctx->set_solver_factory(mk_smt_strategic_solver_factory());
+             ctx->set_proof_check_callback(mk_c(c)->get_proof_check_callback());
+         }

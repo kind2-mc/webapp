@@ -1,0 +1,127 @@
+diff -ru a/src/util/rlimit.cpp b/src/util/rlimit.cpp
+--- a/src/util/rlimit.cpp
++++ b/src/util/rlimit.cpp
+@@ -80,6 +80,9 @@
+     lock_guard lock(*g_rlimit_mux);
+     r->m_limit = std::min(r->m_limit, m_limit - std::min(m_limit, m_count));
+     r->m_count = 0;
++#ifdef POLLING_TIMER
++    r->m_parent = this;
++#endif
+     m_children.push_back(r);    
+ }
+ 
+@@ -87,6 +90,9 @@
+     lock_guard lock(*g_rlimit_mux);
+     m_count += m_children.back()->m_count;
+     m_children.back()->m_count = 0;
++#ifdef POLLING_TIMER
++    m_children.back()->m_parent = nullptr;
++#endif
+     m_children.pop_back();    
+ }
+ 
+@@ -96,6 +102,9 @@
+         if (m_children[i] == r) {
+             m_count += r->m_count;
+             r->m_count = 0;
++#ifdef POLLING_TIMER
++            r->m_parent = nullptr;
++#endif
+             m_children.erase(m_children.begin() + i);
+             return;
+         }
+@@ -136,20 +145,20 @@
+ 
+ #ifdef POLLING_TIMER
+ void reslimit::push_timeout(unsigned ms) {
+-    m_num_timers++;
+-    if (m_cancel > 0) {
+-        ++m_cancel;
+-        return;
+-    }
+-    if (m_timeout_ms != 0) {
+-        double ms_taken = 1000 * m_timer.get_seconds();
+-        if (ms_taken > m_timeout_ms)
+-            return;
+-        if (m_timeout_ms - ms_taken < ms)
+-            return;
++    m_deadlines.push_back({1000 * m_timer.get_seconds() + ms, false});
++}
++
++bool reslimit::deadline_passed() {
++    double now = 1000 * m_timer.get_seconds();
++    bool passed = false;
++    for (deadline& d : m_deadlines) {
++        if (!d.m_passed && now > d.m_ms) {
++            d.m_passed = true;
++            inc_cancel(1);
++            passed = true;
++        }
+     }
+-    m_timer = timer();
+-    m_timeout_ms = ms;
++    return passed;
+ }
+ 
+ void reslimit::inc_cancel(unsigned k) {
+@@ -158,10 +167,9 @@
+ }
+ 
+ void reslimit::auto_cancel() {
+-    --m_num_timers;
+-    if (m_num_timers == 0)
+-        pop_timeout();
+-    dec_cancel();
++    if (m_deadlines.back().m_passed)
++        dec_cancel();
++    m_deadlines.pop_back();
+ }
+ 
+ #else
+diff -ru a/src/util/rlimit.h b/src/util/rlimit.h
+--- a/src/util/rlimit.h
++++ b/src/util/rlimit.h
+@@ -34,9 +34,15 @@
+     uint64_t              m_count = 0;
+     uint64_t              m_limit = std::numeric_limits<uint64_t>::max();
+ #ifdef POLLING_TIMER
++    // The deadline of each timer in scope, in ms of m_timer, the innermost
++    // last, and whether it has passed. As a timer thread would, a deadline
++    // that passes cancels once, until its timer ends; a timer that ends
++    // takes its deadline away. The limits under this one (push_child) look
++    // at its deadlines too, since nothing else cancels them.
++    struct deadline { double m_ms; bool m_passed; };
+     timer                 m_timer;
+-    unsigned              m_timeout_ms = 0;
+-    unsigned              m_num_timers = 0;
++    svector<deadline>     m_deadlines;
++    reslimit*             m_parent = nullptr;
+ #endif
+     svector<uint64_t>     m_limits;
+     ptr_vector<reslimit>  m_children;
+@@ -46,18 +52,18 @@
+     friend class scoped_suspend_rlimit;
+ 
+ #ifdef POLLING_TIMER
+-    bool is_timeout() { return m_timer.ms_timeout(m_timeout_ms) && (inc_cancel(m_num_timers), pop_timeout(), true); }  
++    bool is_timeout() {
++        if (!m_deadlines.empty() && deadline_passed())
++            return true;
++        return m_parent && m_parent->is_timeout();
++    }
++    bool deadline_passed();
+     void inc_cancel(unsigned k);
+ #else
+     inline bool is_timeout() { return false; }
+ #endif
+ 
+ #ifdef POLLING_TIMER
+-
+-    void pop_timeout() {
+-        m_timeout_ms = 0;
+-    }
+-
+     void push_timeout(unsigned ms);
+ #endif
+ 

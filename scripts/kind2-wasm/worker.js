@@ -1,5 +1,6 @@
-// Runs Kind 2 once in a Web Worker, with cvc5 as its solver. The build copies it
-// to public/kind2/worker.js, next to kind2.js and kind2-cvc5.js.
+// Runs Kind 2 once in a Web Worker, with cvc5 or Z3 as its solver. The build
+// copies it to public/kind2/worker.js, next to kind2.js, kind2-cvc5.js and
+// kind2-z3.js.
 //
 //   const worker = new Worker('kind2/worker.js');
 //   worker.onmessage = ({ data }) => console.log(data);
@@ -7,9 +8,22 @@
 //   // { type: 'output', fd: 1, text: '[{"objectType" : "kind2Options", ...' }
 //   // { type: 'exit', code: 0 }
 //
-// `cvc5` may be a WebAssembly.Module of kind2-cvc5.wasm, compiled once by the page.
+// `solver` is 'cvc5' (the default) or 'z3', the one Kind 2 is given with
+// --smt_solver; `module` may be a WebAssembly.Module of its .wasm, compiled
+// once by the page.
 
-/* global createCvc5 */
+/* global createCvc5, createZ3 */
+
+// What Kind 2 calls for a solver (SolverProcess in its source): kind2Cvc5 or kind2Z3
+function bridge(emModule, prefix) {
+  return {
+    create: (options) => emModule.ccall(`${prefix}_new`, 'number', ['string'], [options]),
+    eval: (id, text, ms) =>
+      emModule.ccall(`${prefix}_eval`, 'string', ['number', 'string', 'number'], [id, text, ms]),
+    delete: (id) => emModule.ccall(`${prefix}_delete`, null, ['number'], [id]),
+    version: () => emModule.ccall(`${prefix}_version`, 'string', [], []),
+  };
+}
 
 function base64(text) {
   const bytes = new TextEncoder().encode(text);
@@ -21,10 +35,12 @@ function base64(text) {
 }
 
 self.onmessage = async ({ data }) => {
-  const { args, files = {}, cvc5: module } = data;
+  const { args, files = {}, solver = 'cvc5', module } = data;
   try {
-    importScripts('kind2-cvc5.js');
-    const cvc5 = await createCvc5(
+    const z3 = solver === 'z3';
+    importScripts(z3 ? 'kind2-z3.js' : 'kind2-cvc5.js');
+    const create = z3 ? createZ3 : createCvc5;
+    const emModule = await create(
       module
         ? {
             instantiateWasm(imports, done) {
@@ -34,14 +50,8 @@ self.onmessage = async ({ data }) => {
           }
         : {},
     );
-    // What Kind 2 calls for its solver (Cvc5Wasm in its source)
-    self.kind2Cvc5 = {
-      create: (options) => cvc5.ccall('kind2_cvc5_new', 'number', ['string'], [options]),
-      eval: (id, text, ms) =>
-        cvc5.ccall('kind2_cvc5_eval', 'string', ['number', 'string', 'number'], [id, text, ms]),
-      delete: (id) => cvc5.ccall('kind2_cvc5_delete', null, ['number'], [id]),
-      version: () => cvc5.ccall('kind2_cvc5_version', 'string', [], []),
-    };
+    if (z3) self.kind2Z3 = bridge(emModule, 'kind2_z3');
+    else self.kind2Cvc5 = bridge(emModule, 'kind2_cvc5');
     // What the loader reads instead of a command line (patch-loader.py)
     self.kind2Argv = ['kind2', ...args];
     self.kind2Files = Object.fromEntries(

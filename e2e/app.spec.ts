@@ -142,11 +142,11 @@ test.describe('checking', () => {
   });
 
   test('finds minimal cut sets (blame assignment)', async ({ page }) => {
-    test.skip(
-      process.env['KIND2_ENGINE'] === 'browser',
-      'Kind 2 finds this cut set with Z3; with cvc5, the solver in the browser, it finds none',
-    );
     await type(page, PROGRAM);
+    // Kind 2 finds this cut set with Z3; with cvc5, it finds none.
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByLabel('Main SMT solver').selectOption('Z3');
+    await page.getByRole('tab', { name: 'Properties' }).click();
     await tree(page).getByRole('button', { name: 'Check Minimal Cut Set: Top' }).click();
     await expect(component(page, 'Top')).toContainText('Blame Assignment');
     await expect(component(page, 'Top').locator('.set .name').first()).toContainText(

@@ -289,7 +289,8 @@ export const SETTING_GROUPS: SettingGroup[] = [
       {
         key: 'smt_solver',
         title: 'Main SMT solver',
-        description: 'Set the main SMT solver. It must be installed on the server.',
+        description:
+          'Set the main SMT solver. It must be installed on the server. In the browser: Z3, or cvc5 for any other choice.',
         control: 'choice',
         choices: choices(
           'detect',

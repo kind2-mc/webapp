@@ -1,6 +1,7 @@
 /**
- * Kind 2 in WebAssembly, in a Web Worker, with cvc5 in WebAssembly as its
- * solver (public/kind2/, built by scripts/build-kind2-wasm.sh).
+ * Kind 2 in WebAssembly, in a Web Worker, with cvc5 or Z3 in WebAssembly as
+ * its solver (public/kind2/, built by scripts/build-kind2-wasm.sh). The
+ * solver is the one of `--smt_solver` in the arguments: cvc5 unless Z3.
  *
  *   const run = runKind2(['-ijson', '--lus_main', 'top', '/input.lus'],
  *     { '/input.lus': program }, (object) => console.log(object.objectType));
@@ -21,23 +22,36 @@ export interface Kind2Run {
 
 const BASE = 'kind2/';
 
-let cvc5: Promise<WebAssembly.Module> | null = null;
+export type Solver = 'cvc5' | 'z3';
 
-/** kind2-cvc5.wasm (22 MB), compiled once for every run. */
-export function cvc5Module(): Promise<WebAssembly.Module> {
-  cvc5 ??= fetch(BASE + 'kind2-cvc5.wasm')
+const modules: Partial<Record<Solver, Promise<WebAssembly.Module>>> = {};
+
+/**
+ * kind2-cvc5.wasm (22 MB) or kind2-z3.wasm, fetched when a run first needs
+ * it and compiled once for every run.
+ */
+export function solverModule(solver: Solver): Promise<WebAssembly.Module> {
+  modules[solver] ??= fetch(`${BASE}kind2-${solver}.wasm`)
     .then((response) => {
       if (!response.ok) {
-        throw new Error(`Kind 2 in WebAssembly is not available (${response.status}).`);
+        throw new Error(
+          `Kind 2 in WebAssembly is not available with ${solver} (${response.status}).`,
+        );
       }
       return response.arrayBuffer();
     })
     .then((bytes) => WebAssembly.compile(bytes))
     .catch((error: unknown) => {
-      cvc5 = null;
+      delete modules[solver];
       throw error;
     });
-  return cvc5;
+  return modules[solver];
+}
+
+/** The solver of the arguments of Kind 2: that of --smt_solver, Z3 or cvc5 */
+export function solverOf(args: string[]): Solver {
+  const i = args.indexOf('--smt_solver');
+  return i >= 0 && args[i + 1]?.toLowerCase() === 'z3' ? 'z3' : 'cvc5';
 }
 
 /**
@@ -137,8 +151,9 @@ export function runKind2(
     onError(event.message || 'Kind 2 failed in the browser.');
     end({ code: 1, stopped: false });
   };
-  cvc5Module().then(
-    (cvc5) => worker.postMessage({ args, files, cvc5 }),
+  const solver = solverOf(args);
+  solverModule(solver).then(
+    (module) => worker.postMessage({ args, files, solver, module }),
     (error: unknown) => {
       onError(error instanceof Error ? error.message : String(error));
       end({ code: 1, stopped: false });

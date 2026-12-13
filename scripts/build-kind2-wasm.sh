@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# Builds Kind 2 for WebAssembly, with cvc5 as its solver, into public/kind2/:
+# Builds Kind 2 for WebAssembly, with cvc5 and Z3 as its solvers, into public/kind2/:
 #
-#   kind2.js  kind2.assets/   Kind 2, compiled by wasm_of_ocaml
+#   kind2.js  kind2.bc.wasm.assets/   Kind 2, compiled by wasm_of_ocaml
 #   kind2-cvc5.js  .wasm      cvc5, as a library that takes SMT-LIB text (kind2-wasm/cvc5-text.cpp)
+#   kind2-z3.js  .wasm        Z3, the same way (kind2-wasm/z3-text.cpp)
 #   worker.js                 runs Kind 2 once in a Web Worker (kind2-wasm/worker.js)
 #   versions.json             what was built
 #
@@ -11,9 +12,13 @@
 #   node scripts/kind2-wasm/run-kind2.cjs public/kind2 --timeout 60 file.lus   # in Node
 #
 # Kind 2 starts solvers as processes and runs its engines in parallel domains;
-# WebAssembly has neither. kind2-wasm/kind2.patch makes it call cvc5 in the
-# same worker (Cvc5Wasm), and kind2-wasm/ocaml/ runs its domains and threads
-# as fibers that take turns (Fibers, Domain, Thread, Condition).
+# WebAssembly has neither. Its build for WebAssembly (dune --profile wasm,
+# src/wasm and src/platform/wasm in Kind 2) calls the solvers of the page, in
+# the same worker, and runs its engines as fibers that take turns.
+#
+# KIND2_REPO and KIND2_COMMIT choose the Kind 2 to build. The default is
+# a commit of the wasm branch of kind2-mc/kind2, which has the WebAssembly
+# build until it is merged into main.
 #
 # Needs: git, curl, make, cmake, python3, and opam (https://opam.ocaml.org).
 # Installs into .cache/: the opam switch kind2-wasm (OCaml, wasm_of_ocaml) and
@@ -27,8 +32,10 @@ CACHE="$ROOT/.cache"
 SRC="$CACHE/src"
 OUT="$ROOT/public/kind2"
 
-KIND2_COMMIT=c080a232181bf571f090f58cc5b70a23e3a5fa24
+KIND2_REPO=${KIND2_REPO:-https://github.com/kind2-mc/kind2.git}
+KIND2_COMMIT=${KIND2_COMMIT:-f60be9922c61d5a16c31063f94abda6d16629343}
 CVC5_VERSION=1.4.2
+Z3_VERSION=5.5.0
 OCAML_VERSION=5.5.2
 WASM_OF_OCAML_VERSION=6.5.0
 EMSDK_VERSION=${EMSDK_VERSION:-6.0.3}
@@ -65,6 +72,8 @@ ocaml() {
     opam option --global depext=false >/dev/null
     opam switch create "$SWITCH" "ocaml-base-compiler.$OCAML_VERSION" -y
   fi
+  # wasm_of_ocaml needs binaryen; the one of Emscripten will do
+  export PATH="$PATH:$EMSDK/upstream/bin"
   opam install --switch="$SWITCH" -y dune dune-build-info menhir num yojson \
     "js_of_ocaml.$WASM_OF_OCAML_VERSION" "wasm_of_ocaml-compiler.$WASM_OF_OCAML_VERSION" >/dev/null
   eval "$(opam env --switch="$SWITCH")"
@@ -110,27 +119,64 @@ cvc5() {
     -o "$OUT/kind2-cvc5.js" 2> >(grep -v wasm64 >&2)
 }
 
+# Z3's library, built for WebAssembly; then the wrapper that Kind 2 calls.
+z3() {
+  local dir="$SRC/z3" build="$SRC/z3/build-wasm"
+  local version="$Z3_VERSION+$(cat "$HERE"/z3-*.patch | sha1sum | cut -c1-12)"
+  if [ "$(cat "$dir/.version" 2>/dev/null)" != "$version" ]; then
+    step "Z3 $Z3_VERSION source"
+    rm -rf "$dir" && mkdir -p "$dir"
+    curl --fail --location --silent --show-error \
+      "https://github.com/Z3Prover/z3/archive/refs/tags/z3-$Z3_VERSION.tar.gz" \
+      | tar -xz -C "$dir" --strip-components 1
+    # z3-polling-timer.patch (Z3 issue 12126): with polling, nonlinear
+    # arithmetic never stopped at its timeout, and a timeout inside another
+    # one cut the outer one short. z3-eval-no-list.patch (Z3 issue 12127):
+    # the library predefined a sort List, even after set-logic, and a
+    # program could not declare its own.
+    for p in "$HERE"/z3-*.patch; do patch -s -p1 -d "$dir" < "$p"; done
+    echo "$version" > "$dir/.version"
+  fi
+  if [ ! -f "$build/libz3.a" ]; then
+    step "Z3 $Z3_VERSION library (takes a while the first time)"
+    # No threads: a timeout is a deadline that Z3 polls (Z3_POLLING_TIMER),
+    # not a thread of its own. Native WebAssembly exceptions, as for cvc5.
+    emcmake cmake -S "$dir" -B "$build" -DCMAKE_BUILD_TYPE=Release \
+      -DZ3_SINGLE_THREADED=TRUE -DZ3_POLLING_TIMER=TRUE -DZ3_BUILD_LIBZ3_SHARED=FALSE \
+      -DZ3_BUILD_EXECUTABLE=FALSE -DZ3_BUILD_TEST_EXECUTABLES=FALSE \
+      -DZ3_ENABLE_EXAMPLE_TARGETS=FALSE -DZ3_BUILD_PYTHON_BINDINGS=FALSE -DZ3_USE_LIB_GMP=FALSE \
+      "-DCMAKE_CXX_FLAGS=-fwasm-exceptions $NO_PATHS" "-DCMAKE_C_FLAGS=-fwasm-exceptions $NO_PATHS" \
+      >/dev/null
+    cmake --build "$build" -j"$(cores)" >/dev/null
+  fi
+  step "Z3 for Kind 2"
+  em++ -O3 -std=c++17 -fwasm-exceptions $NO_PATHS -I "$dir/src/api" -I "$build/src/api" \
+    "$HERE/z3-text.cpp" "$build/libz3.a" \
+    -sMODULARIZE=1 -sEXPORT_NAME=createZ3 -sENVIRONMENT=web,worker,node \
+    -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=16MB \
+    -Wl,--stack-first -sEXPORTED_RUNTIME_METHODS=ccall \
+    -sEXPORTED_FUNCTIONS=_kind2_z3_new,_kind2_z3_eval,_kind2_z3_delete,_kind2_z3_version \
+    -o "$OUT/kind2-z3.js" 2> >(grep -v wasm64 >&2)
+}
+
 kind2() {
-  local dir="$SRC/kind2"
+  local dir="$SRC/kind2" wasm="$SRC/kind2/_build/default/src/wasm"
   if [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" != "$KIND2_COMMIT" ]; then
     step "Kind 2 ${KIND2_COMMIT:0:7} source"
     rm -rf "$dir"
-    git clone --quiet https://github.com/kind2-mc/kind2.git "$dir"
+    git clone --quiet "$KIND2_REPO" "$dir"
     git -C "$dir" checkout --quiet "$KIND2_COMMIT"
   fi
   step "Kind 2 for WebAssembly"
-  git -C "$dir" checkout --quiet -- . && git -C "$dir" clean -fdq src
-  git -C "$dir" apply "$HERE/kind2.patch"
-  mkdir -p "$dir/src/wasm" && cp "$HERE"/ocaml/*.ml "$dir/src/wasm/"
-  (cd "$dir" && dune build src/kind2.bc 2>&1 | grep -E "^Error" -B5 || true)
-  [ -f "$dir/_build/default/src/kind2.bc" ] || die "Kind 2 did not build"
-  rm -rf "$OUT/kind2.assets"
-  # The primitives it reports missing are those of processes and pipes, which
-  # the patch leaves out of the paths that run.
-  # Effects in CPS: they run in every browser with WebAssembly GC, where the
-  # default (JSPI) needs a recent Chrome or Firefox. As fast here; 6 MB not 2.
-  wasm_of_ocaml compile --effects=cps "$dir/_build/default/src/kind2.bc" -o "$OUT/kind2.js" 2>&1 \
-    | grep -v -E "missing-primitive|Dummy implementations|Missing primitives|caml_unix|kind2_arm" || true
+  # The primitives it reports missing are those of processes and pipes,
+  # which are not on the paths that run in WebAssembly
+  (cd "$dir" && dune build --profile wasm src/wasm/kind2.bc.wasm.js 2>&1 \
+    | grep -v -E "missing-primitive|Dummy implementations|Missing primitives|caml_unix|^ *$" || true)
+  [ -f "$wasm/kind2.bc.wasm.js" ] || die "Kind 2 did not build"
+  rm -rf "$OUT/kind2.js" "$OUT/kind2.assets" "$OUT/kind2.bc.wasm.assets"
+  cp "$wasm/kind2.bc.wasm.js" "$OUT/kind2.js"
+  cp -r "$wasm/kind2.bc.wasm.assets" "$OUT/"
+  chmod -R u+w "$OUT/kind2.js" "$OUT/kind2.bc.wasm.assets"
   # Arguments, files, output and exit from the worker
   python3 -I "$HERE/patch-loader.py" "$OUT/kind2.js"
   cp "$HERE/worker.js" "$OUT/worker.js"
@@ -140,14 +186,16 @@ versions() {
   cat > "$OUT/versions.json" <<EOF
 {
   "kind2": "$KIND2_COMMIT",
-  "cvc5": "$CVC5_VERSION"
+  "cvc5": "$CVC5_VERSION",
+  "z3": "$Z3_VERSION"
 }
 EOF
 }
 
-ocaml
 emsdk
+ocaml
 cvc5
+z3
 kind2
 versions
 ls -l "$OUT"

@@ -73,10 +73,10 @@ node scripts/lsp-probe.mjs wss://kind.cs.uiowa.edu/app/lsp https://kind.cs.uiowa
 
 ## Kind 2 in WebAssembly
 
-`scripts/build-kind2-wasm.sh` builds Kind 2 and cvc5 for WebAssembly into
+`scripts/build-kind2-wasm.sh` builds Kind 2, cvc5 and Z3 for WebAssembly into
 `public/kind2/`, from source. It needs [opam](https://opam.ocaml.org); it
 installs OCaml, wasm_of_ocaml and Emscripten into `.cache/`. The first build
-takes about 40 minutes.
+takes about an hour.
 
 ```sh
 scripts/build-kind2-wasm.sh
@@ -88,29 +88,42 @@ node scripts/kind2-wasm/run-kind2.cjs public/kind2 --timeout 60 .cache/src/kind2
 `src/app/core/lsp/browser-server.ts` answers the requests of the client as the
 server does, and runs Kind 2 in a Web Worker for each (`public/kind2/worker.js`).
 `engine` in `environment.js` chooses where Kind 2 runs until the user does.
+The solver is Z3 when it is the main SMT solver of the settings, cvc5
+otherwise; the page fetches the `.wasm` of the one a run needs.
 
 ```sh
 KIND2_ENGINE=browser npm run e2e     # the end-to-end tests, with Kind 2 in the browser
 ```
 
-| Native Kind 2 | In WebAssembly (`scripts/kind2-wasm/`) |
+| Native Kind 2 | In WebAssembly |
 | --- | --- |
-| Starts cvc5 or Z3 processes | cvc5 is a library in the same worker (`cvc5-text.cpp`, `Cvc5Wasm`) |
-| Runs its engines in parallel domains | The engines take turns, as fibers (`Fibers`, `Domain`, `Thread`) |
+| Starts solver processes | cvc5 or Z3 is a library in the same worker (`cvc5-text.cpp`, `z3-text.cpp`) |
+| Runs its engines in parallel domains | The engines take turns, as fibers |
 | Stops at a timeout with `SIGALRM` | The supervisor checks the clock; each check has a time limit |
 
-`kind2.patch` holds the changes to Kind 2. To check that it answers as native
-Kind 2 on Kind 2's regression tests:
+Z3 in WebAssembly has no threads, so it checks its time limit as it works
+(`Z3_POLLING_TIMER`). `z3-polling-timer.patch` makes it check the limit in
+nonlinear arithmetic too, where a check otherwise never stops, and keeps a time
+limit inside another one from cutting the outer one short
+([Z3 issue 12126](https://github.com/Z3Prover/z3/issues/12126)).
+`z3-eval-no-list.patch` lets a program declare its own `List` sort
+([Z3 issue 12127](https://github.com/Z3Prover/z3/issues/12127)).
+
+Kind 2 builds for WebAssembly with `dune build --profile wasm
+src/wasm/kind2.bc.wasm.js` (`src/platform/wasm` in its source). To check that
+it answers as native Kind 2 on Kind 2's regression tests:
 
 ```sh
 NATIVE=path/to/kind2 CVC5=path/to/cvc5 scripts/kind2-wasm/compare-kind2.sh
+SOLVER=Z3 NATIVE=path/to/kind2 Z3=path/to/z3 scripts/kind2-wasm/compare-kind2.sh
 # success/arrays.lus    0  0.4s   0  1.1s  SAME
 ```
 
-On the 1,218 programs, with a timeout of 20 s, 1,180 get the same result. 18
-get the expected result in WebAssembly and not natively, 20 natively and not in
-WebAssembly, which ran out of time: it takes about 6 times as long. The cut set
-searches that Kind 2 completes with Z3 it may not complete with cvc5.
+Both use the solver for the interpolation of IC3IA too (`--smt_itp_solver`),
+since the browser has no MathSAT or SMTInterpol.
+
+On the 1,329 programs, with a timeout of 30 s, 1,315 get the same result with
+cvc5 and 1,324 with Z3. The others run out of time in WebAssembly.
 
 ## Deploy
 

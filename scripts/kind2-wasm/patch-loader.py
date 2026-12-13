@@ -24,7 +24,8 @@ patches = [
      '(globalThis.kind2Write||((a,t)=>console[a===2?"error":"log"](t))).bind(null,a)('),
     ("exit:a=>g&&globalThis.process.exit(a)",
      "exit:a=>{globalThis.kind2Exit?.(a);return g&&globalThis.process.exit(a)}"),
-    ('"src":"kind2.assets"}', '"src":"kind2.assets","files":globalThis.kind2Files}'),
+    ('"src":"kind2.bc.wasm.assets"}',
+     '"src":"kind2.bc.wasm.assets","files":globalThis.kind2Files}'),
 ]
 for old, new in patches:
     if text.count(old) != 1:

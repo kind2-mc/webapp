@@ -28,7 +28,7 @@ LSP_PORT=${LSP_PORT:-3001}
 KIND2_VERSION=${KIND2_VERSION:-latest}
 # The version that the VS Code extension uses (SERVER_VERSION in vscode-kind2/configure.sh).
 LSP_VERSION=${LSP_VERSION:-0.11.0}
-Z3_VERSION=5.1.0
+Z3_VERSION=5.5.0
 TOMCAT_VERSION=9.0.124
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -69,7 +69,8 @@ fi
 
 # --- Z3 (prebuilt release) ----------------------------------------------------
 Z3="$BACKEND/z3/z3"
-if [ ! -x "$Z3" ]; then
+# Again when Z3_VERSION changes.
+if [ ! -x "$Z3" ] || ! "$Z3" --version | grep -q "version $Z3_VERSION "; then
   rm -rf "$BACKEND/z3" "$BACKEND/z3-unpacked" && mkdir -p "$BACKEND/z3" "$BACKEND/z3-unpacked"
   download "https://github.com/Z3Prover/z3/releases/download/z3-$Z3_VERSION/$Z3_ASSET" "$BACKEND/z3.zip"
   unzip -q -o "$BACKEND/z3.zip" -d "$BACKEND/z3-unpacked"

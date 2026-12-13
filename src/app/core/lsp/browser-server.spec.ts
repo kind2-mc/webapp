@@ -16,12 +16,18 @@ describe('ObjectStream', () => {
 });
 
 describe('the arguments of Kind 2', () => {
-  it('always use cvc5, the solver in the browser', () => {
+  it('use Z3 when it is chosen, cvc5 otherwise: the solvers in the browser', () => {
     expect(presetArgs({ log_level: 'note', smt: { smt_solver: 'Z3' } })).toEqual([
+      '-ijson',
+      '--smt_solver',
+      'Z3',
+    ]);
+    expect(presetArgs({ log_level: 'note', smt: { smt_solver: 'Yices2' } })).toEqual([
       '-ijson',
       '--smt_solver',
       'cvc5',
     ]);
+    expect(presetArgs({ log_level: 'note', smt: { smt_solver: 'detect' } })).toContain('cvc5');
     expect(presetArgs({ log_level: 'info' })).toContain('-v');
   });
 
