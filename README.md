@@ -78,8 +78,8 @@ SOLVER=Z3 NATIVE=path/to/kind2 Z3=path/to/z3 scripts/kind2-wasm/compare-kind2.sh
 Both use the solver for the interpolation of IC3IA too (`--smt_itp_solver`),
 since the browser has no MathSAT or SMTInterpol.
 
-On the 1,329 programs, with a timeout of 30 s, 1,315 get the same result with
-cvc5 and 1,324 with Z3. The others run out of time in WebAssembly.
+On the 1,329 programs, with a timeout of 30 s, 1,317 get the same result with
+cvc5 1.5.0 and 1,324 with Z3 5.5.0. The others run out of time in WebAssembly.
 
 ## Deploy
 

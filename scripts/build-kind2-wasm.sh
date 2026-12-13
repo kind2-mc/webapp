@@ -34,7 +34,7 @@ OUT="$ROOT/public/kind2"
 
 KIND2_REPO=${KIND2_REPO:-https://github.com/kind2-mc/kind2.git}
 KIND2_COMMIT=${KIND2_COMMIT:-f60be9922c61d5a16c31063f94abda6d16629343}
-CVC5_VERSION=1.4.2
+CVC5_VERSION=1.5.0
 Z3_VERSION=5.5.0
 OCAML_VERSION=5.5.2
 WASM_OF_OCAML_VERSION=6.5.0
@@ -43,6 +43,12 @@ SWITCH=kind2-wasm
 
 die() { echo "error: $*" >&2; exit 1; }
 step() { echo; echo "=== $*"; }
+# sed on a file, which fails if it changes nothing: the source of a new
+# version may no longer have what it edits
+edit() {
+  sed -i.bak "$1" "$2"
+  ! cmp -s "$2" "$2.bak" || die "the edit $1 changes nothing in $2"
+}
 cores() { getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4; }
 # Paths of this machine stay out of the binaries
 NO_PATHS="-ffile-prefix-map=$HOME=~"
@@ -90,11 +96,12 @@ cvc5() {
       | tar -xz -C "$dir" --strip-components 1
     # cvc5 refuses Emscripten < 6.0.8, whose getrusage() writes past its
     # struct. The wrapper defines its own getrusage(), which is linked first.
-    sed -i.bak '/if(EMSCRIPTEN_VERSION VERSION_LESS "6.0.8")/,/^  endif()$/d' "$dir/CMakeLists.txt"
+    edit '/if(EMSCRIPTEN_VERSION VERSION_LESS "6.0.8")/,/^  endif()$/d' "$dir/CMakeLists.txt"
     # Native WebAssembly exceptions: those through JavaScript make every call
     # that may throw go through JavaScript, several times slower.
-    sed -i.bak 's/add_check_cxx_flag("-fexceptions")/add_check_cxx_flag("-fwasm-exceptions")/' "$dir/CMakeLists.txt"
-    sed -i.bak 's/ -fexceptions")/ -fwasm-exceptions")/' "$dir/cmake/FindCaDiCaL.cmake" "$dir/cmake/FindPoly.cmake"
+    edit 's/add_check_cxx_flag("-fexceptions")/add_check_cxx_flag("-fwasm-exceptions")/' "$dir/CMakeLists.txt"
+    edit 's/ -fexceptions")/ -fwasm-exceptions")/' "$dir/cmake/FindCaDiCaL.cmake"
+    edit 's/ -fexceptions")/ -fwasm-exceptions")/' "$dir/cmake/FindPoly.cmake"
     echo "$CVC5_VERSION" > "$dir/.version"
   fi
   if [ ! -f "$build/src/parser/libcvc5parser.a" ]; then
