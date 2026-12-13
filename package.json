@@ -1,6 +1,6 @@
 {
   "name": "kind2-webapp",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "The Kind 2 model checker in a web page, running in the browser",
   "repository": "https://github.com/kind2-mc/kind2-webapp",
   "scripts": {
