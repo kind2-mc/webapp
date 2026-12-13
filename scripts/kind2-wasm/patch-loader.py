@@ -26,6 +26,11 @@ patches = [
      "exit:a=>{globalThis.kind2Exit?.(a);return g&&globalThis.process.exit(a)}"),
     ('"src":"kind2.bc.wasm.assets"}',
      '"src":"kind2.bc.wasm.assets","files":globalThis.kind2Files}'),
+    # A server that does not send .wasm as application/wasm (nginx before
+    # 1.21, for one) makes instantiateStreaming fail: compile the bytes then
+    ("WebAssembly.instantiateStreaming(a,e,r)",
+     "WebAssembly.instantiateStreaming(a.then(b=>b.clone()),e,r)"
+     ".catch(()=>a.then(b=>b.arrayBuffer()).then(b=>WebAssembly.instantiate(b,e,r)))"),
 ]
 for old, new in patches:
     if text.count(old) != 1:

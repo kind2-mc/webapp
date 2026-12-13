@@ -22,6 +22,29 @@ export interface Kind2Run {
 
 const BASE = 'kind2/';
 
+let stamp: Promise<string> | undefined;
+
+/**
+ * The build of public/kind2/ (`build` in versions.json), asked of the server
+ * each time the page loads. It goes in the URL of every file loaded from
+ * there, so that a browser does not keep the files of an older build in its
+ * cache: they keep their names from one build to the next.
+ */
+function build(): Promise<string> {
+  stamp ??= fetch(BASE + 'versions.json', { cache: 'no-cache' })
+    .then((response) => (response.ok ? response.json() : {}))
+    .then((versions: { build?: unknown }) =>
+      typeof versions.build === 'string' ? versions.build : '',
+    )
+    .catch(() => '');
+  return stamp;
+}
+
+/** The URL of a file of public/kind2/, for the build `version`. */
+function url(name: string, version: string): string {
+  return BASE + name + (version ? '?v=' + encodeURIComponent(version) : '');
+}
+
 export type Solver = 'cvc5' | 'z3';
 
 const modules: Partial<Record<Solver, Promise<WebAssembly.Module>>> = {};
@@ -31,7 +54,8 @@ const modules: Partial<Record<Solver, Promise<WebAssembly.Module>>> = {};
  * it and compiled once for every run.
  */
 export function solverModule(solver: Solver): Promise<WebAssembly.Module> {
-  modules[solver] ??= fetch(`${BASE}kind2-${solver}.wasm`)
+  modules[solver] ??= build()
+    .then((version) => fetch(url(`kind2-${solver}.wasm`, version)))
     .then((response) => {
       if (!response.ok) {
         throw new Error(
@@ -128,32 +152,39 @@ export function runKind2(
   onObject: (object: KObject) => void,
   onError: (text: string) => void = () => undefined,
 ): Kind2Run {
-  const worker = new Worker(BASE + 'worker.js');
+  let worker: Worker | undefined;
+  let ended = false;
   const stream = new ObjectStream(onObject);
   let finish: (result: { code: number; stopped: boolean }) => void = () => undefined;
   const done = new Promise<{ code: number; stopped: boolean }>((resolve) => (finish = resolve));
   const end = (result: { code: number; stopped: boolean }) => {
-    worker.terminate();
+    ended = true;
+    worker?.terminate();
     finish(result);
     finish = () => undefined;
   };
-  worker.onmessage = ({
-    data,
-  }: MessageEvent<{ type: string; fd?: number; text?: string; code?: number }>) => {
-    if (data.type === 'output') {
-      if (data.fd === 2) onError(data.text ?? '');
-      else stream.push(data.text ?? '');
-    } else if (data.type === 'exit') {
-      end({ code: data.code ?? 1, stopped: false });
-    }
-  };
-  worker.onerror = (event) => {
-    onError(event.message || 'Kind 2 failed in the browser.');
-    end({ code: 1, stopped: false });
+  const start = (version: string, module: WebAssembly.Module) => {
+    if (ended) return;
+    worker = new Worker(url('worker.js', version));
+    worker.onmessage = ({
+      data,
+    }: MessageEvent<{ type: string; fd?: number; text?: string; code?: number }>) => {
+      if (data.type === 'output') {
+        if (data.fd === 2) onError(data.text ?? '');
+        else stream.push(data.text ?? '');
+      } else if (data.type === 'exit') {
+        end({ code: data.code ?? 1, stopped: false });
+      }
+    };
+    worker.onerror = (event) => {
+      onError(event.message || 'Kind 2 failed in the browser.');
+      end({ code: 1, stopped: false });
+    };
+    worker.postMessage({ args, files, solver, module, version });
   };
   const solver = solverOf(args);
-  solverModule(solver).then(
-    (module) => worker.postMessage({ args, files, solver, module }),
+  Promise.all([build(), solverModule(solver)]).then(
+    ([version, module]) => start(version, module),
     (error: unknown) => {
       onError(error instanceof Error ? error.message : String(error));
       end({ code: 1, stopped: false });

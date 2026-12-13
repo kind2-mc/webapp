@@ -6,7 +6,7 @@
 #   kind2-cvc5.js  .wasm      cvc5, as a library that takes SMT-LIB text (kind2-wasm/cvc5-text.cpp)
 #   kind2-z3.js  .wasm        Z3, the same way (kind2-wasm/z3-text.cpp)
 #   worker.js                 runs Kind 2 once in a Web Worker (kind2-wasm/worker.js)
-#   versions.json             what was built
+#   versions.json             what was built, and a hash of it for the page
 #
 #   scripts/build-kind2-wasm.sh
 #   node scripts/kind2-wasm/run-kind2.cjs public/kind2 --timeout 60 file.lus   # in Node
@@ -183,8 +183,13 @@ kind2() {
 }
 
 versions() {
+  # The build: a hash of the files, which the page puts in their URLs
+  local build
+  build=$(cd "$OUT" && find . -type f ! -name versions.json | LC_ALL=C sort \
+    | xargs sha256sum | sha256sum | cut -c1-16)
   cat > "$OUT/versions.json" <<EOF
 {
+  "build": "$build",
   "kind2": "$KIND2_COMMIT",
   "cvc5": "$CVC5_VERSION",
   "z3": "$Z3_VERSION"

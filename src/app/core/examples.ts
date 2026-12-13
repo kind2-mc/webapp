@@ -17,19 +17,24 @@ export function describeHttpError(error: unknown): string {
 
 /**
  * The example programs, shipped with the app: `index.json` lists their names,
- * and `<name>.lus` is each one.
+ * and `<name>.lus` is each one. They are asked of the server each time
+ * (`no-cache`: unchanged, it answers in a few bytes), so that a browser does
+ * not show those of an older version of the app from its cache.
  */
 @Injectable({ providedIn: 'root' })
 export class Examples {
   private readonly http = inject(HttpClient);
 
   async names(): Promise<string[]> {
-    return firstValueFrom(this.http.get<string[]>(BASE + 'index.json'));
+    return firstValueFrom(this.http.get<string[]>(BASE + 'index.json', { cache: 'no-cache' }));
   }
 
   async code(name: string): Promise<string> {
     return firstValueFrom(
-      this.http.get(BASE + encodeURIComponent(name) + '.lus', { responseType: 'text' }),
+      this.http.get(BASE + encodeURIComponent(name) + '.lus', {
+        responseType: 'text',
+        cache: 'no-cache',
+      }),
     );
   }
 }

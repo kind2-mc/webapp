@@ -10,7 +10,9 @@
 //
 // `solver` is 'cvc5' (the default) or 'z3', the one Kind 2 is given with
 // --smt_solver; `module` may be a WebAssembly.Module of its .wasm, compiled
-// once by the page.
+// once by the page. `version` is the build (versions.json), for the URLs of
+// the scripts, as the page loads worker.js: so that a browser does not run
+// those of an older build from its cache.
 
 /* global createCvc5, createZ3 */
 
@@ -34,11 +36,21 @@ function base64(text) {
   return btoa(binary);
 }
 
+function fail(error) {
+  postMessage({ type: 'output', fd: 2, text: String(error?.stack ?? error) });
+  postMessage({ type: 'exit', code: 1 });
+}
+
+// kind2.js loads its .wasm after importScripts returns: a failure there
+// would otherwise leave the page waiting
+self.addEventListener('unhandledrejection', (event) => fail(event.reason));
+
 self.onmessage = async ({ data }) => {
-  const { args, files = {}, solver = 'cvc5', module } = data;
+  const { args, files = {}, solver = 'cvc5', module, version } = data;
+  const url = (name) => (version ? `${name}?v=${encodeURIComponent(version)}` : name);
   try {
     const z3 = solver === 'z3';
-    importScripts(z3 ? 'kind2-z3.js' : 'kind2-cvc5.js');
+    importScripts(url(z3 ? 'kind2-z3.js' : 'kind2-cvc5.js'));
     const create = z3 ? createZ3 : createCvc5;
     const emModule = await create(
       module
@@ -59,9 +71,8 @@ self.onmessage = async ({ data }) => {
     );
     self.kind2Write = (fd, text) => postMessage({ type: 'output', fd, text });
     self.kind2Exit = (code) => postMessage({ type: 'exit', code });
-    importScripts('kind2.js');
+    importScripts(url('kind2.js'));
   } catch (error) {
-    postMessage({ type: 'output', fd: 2, text: String(error?.stack ?? error) });
-    postMessage({ type: 'exit', code: 1 });
+    fail(error);
   }
 };
