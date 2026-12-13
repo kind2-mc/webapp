@@ -47,20 +47,20 @@ let
 tel
 
 
--- s(_) = 1,2,3,3,3,3,...
+-- s() = 1,2,3,3,3,3,...
 -- note: input is irrelevant
-node s (_: bool) returns (x: int);
+node s () returns (x: int);
 let
   x = 1 -> if pre x < 3 then pre x + 1 else 3;
 tel
 
 -- more compact version of s
-node s1 (_: bool) returns (x:  int);
+node s1 () returns (x:  int);
 let
   x = 1 -> pre (2 -> 3);
 
-  -- check that x is the same stream as s(_);
-  check x = s(_);
+  -- check that x is the same stream as s();
+  check x = s();
 tel
 -- (2 -> 3)     =   2, 3, 3, 3, ...
 -- pre (2 -> 3) =  //, 2, 3, 3, ...
@@ -71,7 +71,7 @@ tel
    fact(b) is the stream containing all the factorial numbers
   in increasing order. 
 *)
-node fact (_: bool) returns (f: int);
+node fact () returns (f: int);
 var n: int;
 let
   n = 0 -> pre n + 1;
@@ -109,7 +109,7 @@ let
 tel
 
 
-node Mystery(_:bool) returns ( A : int );
+node Mystery() returns ( A : int );
 let
   A = Timer(true -> pre A = 2, false);
 tel

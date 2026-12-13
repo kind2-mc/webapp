@@ -1,12 +1,11 @@
 -- s() = 1,2,3,3,3,3,...
--- note: we use _ for inputs that are ignored by the node
-node s (_:bool) returns (X: int);
+node s () returns (X: int);
 let
   X = 1 -> if (pre X) < 3 then (pre X) + 1 else 3 ;
 tel
 
 -- more compact version of s
-node s1 (_:bool) returns (X:  int);
+node s1 () returns (X:  int);
 let
   X = 1 -> pre (2 -> 3);
 tel
@@ -16,9 +15,9 @@ tel
 
 
 -- observer node that returns true iff s() is the same as s1()
-node obs_s(_:bool) returns (OK: bool);
+node obs_s() returns (OK: bool);
 let
-  OK = (s(_) = s1(_));
+  OK = (s() = s1());
 
 --%MAIN;
 --%PROPERTY OK;

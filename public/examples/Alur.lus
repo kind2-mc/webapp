@@ -53,19 +53,19 @@ tel
 -- One-step delay component
 -- For all steps > 0, Delay(in) is the previous value of in;
 -- at step 0 it is false.
-node Delay(in: bool) returns (out: bool) ;
+node Delay(inp: bool) returns (out: bool) ;
   var x: bool ;
 let
   out = x ;
-  x = false -> pre in ;
+  x = false -> pre inp ;
 tel
 
 -- Delay node for integer streams
-node IntDelay(in: int) returns (out: int) ;
+node IntDelay(inp: int) returns (out: int) ;
   var x: int ;
 let
   out = x ;
-  x = 0 -> pre in ;
+  x = 0 -> pre inp ;
 tel
 
 
@@ -137,12 +137,12 @@ tel
 -- Figure 2.6
 ----------------------
 
-node Clocked(in: bool; clock: event) returns (out: bool) ;
+node Clocked(inp: bool; clock: event) returns (out: bool) ;
   var x: bool ;
 let
   out = x ;
 
-  x = if Pres(clock) then in else (false -> pre x) ;
+  x = if Pres(clock) then inp else (false -> pre x) ;
 tel
 
 
@@ -155,7 +155,7 @@ tel
 -- 'value', containing the Boolean value of the event.
 -- The content of 'value' is meaningful only when 'status' is 'Top'.
 
-type bool_event = { status: event; value: bool } ;
+type bool_event = struct { status: event; value: bool } ;
 
 function bool_Pres(e: bool_event) returns (b: bool) ;
 let
@@ -170,13 +170,13 @@ tel
 -- The output event of Triggered(in) is the same as 'in';
 -- if that input is "present", that is, in.status = Top;
 -- otherwise, out gets a value denoting an absent event. 
-node Triggered(in: bool_event) returns (out: bool_event) ;
+node Triggered(inp: bool_event) returns (out: bool_event) ;
   var x: int ;
 let
-  out = if bool_Pres(in) then in 
+  out = if bool_Pres(inp) then inp 
         else bool_event { status = Bot; value = bool_choose() } ;
 
-  x = 0 -> if bool_Pres(in) then pre x + 1 else pre x ;
+  x = 0 -> if bool_Pres(inp) then pre x + 1 else pre x ;
 tel
 
 
@@ -289,11 +289,11 @@ tel
 
 -- Parallel composition of nodes is achieved by applying nodes
 -- as macros. 
-node int_Delay(in: int) returns (out: int) ;
+node int_Delay(inp: int) returns (out: int) ;
   var x: int ;
 let
   out = x ;
-  x = 0 -> pre in ;
+  x = 0 -> pre inp ;
 tel
 
 (*          
@@ -301,23 +301,23 @@ tel
      |   int_DoubleDelay                  |
      |                                    |
      |  +-----------+      +-----------+  |
-  in |  |           | temp |           |  | out
+ inp |  |           | temp |           |  | out
  ----+->| int_Delay |----->| int_Delay |--+---->
      |  |           |      |           |  |
      |  +-----------+      +-----------+  |
      |                                    |
      +------------------------------------+
 *)
-node int_DoubleDelay(in: int) returns (out: int) ;
+node int_DoubleDelay(inp: int) returns (out: int) ;
   var temp: int  ;
 let
-  out  = int_Delay(temp) ; temp = int_Delay(in) ;
+  out  = int_Delay(temp) ; temp = int_Delay(inp) ;
 tel
 
 -- the temp variable is actually not needed
-node int_DoubleDelay2(in: int) returns (out: int) ;
+node int_DoubleDelay2(inp: int) returns (out: int) ;
 let 
-  out = int_Delay(int_Delay(in)) ;
+  out = int_Delay(int_Delay(inp)) ;
 tel
 
 
@@ -327,7 +327,7 @@ tel
 
 -- 'Latch1' has a Boolean state represented by internal variable 'x'
 -- whose initial value is provided by 'b'.
--- A set request (represented by 'set' being true) sets 'x' to true
+-- A set request (represented by 'set_req' being true) sets 'x' to true
 -- unless there is a concurrent reset request (represented by 'reset'
 -- being true). In that case, the choice between the two requests
 -- is resolved with the value of b. 
@@ -335,14 +335,14 @@ tel
 -- is set or reset in the step immediately following the request.
 -- This is captured by the auxiliary variable 'next_x'.
 -- At all times, the output is the curren value of 'x'  
-node Latch1(b: bool; set, reset: bool) returns (out: bool) ;
+node Latch1(b: bool; set_req, reset: bool) returns (out: bool) ;
   var x, next_x: bool ;
 let
   out = x ;
   
-  next_x = if          reset and     set then b
-           else if     reset and not set then false
-           else if not reset and     set then true
+  next_x = if          reset and     set_req then b
+           else if     reset and not set_req then false
+           else if not reset and     set_req then true
            else x ;
  
    x = b -> pre next_x ;
@@ -355,22 +355,22 @@ let
 -- (so no 'x' is needed). Also, the next value of 'out', provided
 -- by auxiliary variable 'next_out', can be defined simply by
 -- stating when exactly it is supposed to be 'true'.
-node Latch2(b: bool; set, reset: bool) returns (out: bool) ;
+node Latch2(b: bool; set_req, reset: bool) returns (out: bool) ;
   var next_out: bool ;
 let
   out = b -> pre next_out ;
   
-  next_out = (set and (not reset or b)) or 
-             (not set and not reset and out) ;
+  next_out = (set_req and (not reset or b)) or 
+             (not set_req and not reset and out) ;
 tel
 
 
 -- 'Observer2' checks that 'Latch1' and 'Latch2' are behaviorally
 -- equivalent. Its ouput 'p' is constantly 'true' if and only if
 -- the two nodes are equivalent. 
-node Observer2(b, set, reset: bool) returns (p: bool);
+node Observer2(b, set_req, reset: bool) returns (p: bool);
 let
-  p = (Latch1(b, set, reset) = Latch2(b, set, reset)) ; 
+  p = (Latch1(b, set_req, reset) = Latch2(b, set_req, reset)) ; 
 
   check "Latch1 and Latch2 are behav. equivalent" p;
   -- %MAIN ;
@@ -379,15 +379,15 @@ tel
 
 -- This version of Latch makes its non-deterministic decisions
 -- internally, instead of having them externally provided.
-node Latch(set, reset: bool) returns (out: bool) ;
+node Latch(set_req, reset: bool) returns (out: bool) ;
   var next_out, b: bool ;
 let
   b = bool_choose() ;
 
   out = b -> pre next_out ;
   
-  next_out = (set and (not reset or b)) or 
-             (not set and not reset and out) ;
+  next_out = (set_req and (not reset or b)) or 
+             (not set_req and not reset and out) ;
 tel
 
 
@@ -420,11 +420,11 @@ start ------------------+                OneBitCounter                |
 -- It is reset to 0 (actually, to 'false') when the start signal is true.
 -- The initial value of the counter is arbitrary (as provided by 'Latch')
 node OneBitCounter(inc, start: bool) returns (out, carry: bool) ;
-  var set, reset: bool;
+  var set_req, reset: bool;
 let
-  out = Latch(set, reset) ;
+  out = Latch(set_req, reset) ;
 
-  set = inc and not reset ; 
+  set_req = inc and not reset ; 
 
   reset = carry or start ;
 

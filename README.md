@@ -168,9 +168,3 @@ DOMPurify 3.4.17. The latest stable release, 0.57.0, bundles 3.4.15, which
 ```sh
 npm install --save-exact monaco-editor@latest && npm audit
 ```
-
-## Known issues
-
-Six examples do not parse with the main branch of Kind 2: `5810`, `Alur`,
-`Array`, `Const123`, `Factorial`, `Fibonacci`. Example: `_` as a variable name
-is no longer accepted.
