@@ -6,9 +6,9 @@ import { readStored, writeStored } from './storage';
  * The settings of the Kind 2 extension for VS Code (`kind2.*` in its
  * package.json), with the same names, defaults and meaning.
  *
- * Left out, because they are paths on the machine that runs Kind 2, which a
- * public server ignores: `kind2_path`, the solver executables, `output_dir`,
- * and the options that only write files there (`testgen`, `certif`).
+ * Left out, because Kind 2 runs in the browser: `kind2_path`, the solver
+ * executables, `output_dir`, and the options that only write files
+ * (`testgen`, `certif`). The solvers are the two in the browser, cvc5 and Z3.
  */
 export interface Kind2Settings {
   smt_solver: string;
@@ -289,19 +289,9 @@ export const SETTING_GROUPS: SettingGroup[] = [
       {
         key: 'smt_solver',
         title: 'Main SMT solver',
-        description:
-          'Set the main SMT solver. It must be installed on the server. In the browser: Z3, or cvc5 for any other choice.',
+        description: 'Set the main SMT solver. detect: cvc5.',
         control: 'choice',
-        choices: choices(
-          'detect',
-          'Bitwuzla',
-          'cvc5',
-          'MathSAT',
-          'SMTInterpol',
-          'Yices',
-          'Yices2',
-          'Z3',
-        ),
+        choices: choices('detect', 'cvc5', 'Z3'),
       },
       {
         key: 'smt_qe_solver',
@@ -315,15 +305,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
         title: 'ITP SMT solver',
         description: 'Set the SMT solver to use for interpolation.',
         control: 'choice',
-        choices: choices(
-          'detect',
-          'cvc5qe',
-          'MathSAT',
-          'OpenSMT',
-          'SMTInterpol',
-          'Z3qe',
-          'Bitwuzla',
-        ),
+        choices: choices('detect', 'cvc5qe', 'Z3qe'),
       },
       {
         key: 'check_sat_assume',

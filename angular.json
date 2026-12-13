@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "kind2-webclient": {
+    "kind2-webapp": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -77,16 +77,13 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "kind2-webclient:build:production"
+              "buildTarget": "kind2-webapp:build:production"
             },
             "development": {
-              "buildTarget": "kind2-webclient:build:development"
+              "buildTarget": "kind2-webapp:build:development"
             }
           },
-          "defaultConfiguration": "development",
-          "options": {
-            "proxyConfig": "proxy.conf.json"
-          }
+          "defaultConfiguration": "development"
         },
         "test": {
           "builder": "@angular/build:unit-test"

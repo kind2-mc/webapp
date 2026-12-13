@@ -1,6 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { InjectionToken, Injectable, computed, inject, signal } from '@angular/core';
 
-import { Engine, KIND_ENVIRONMENT } from './config';
 import {
   DEFAULT_COLUMNS,
   MAX_COLUMNS,
@@ -14,7 +13,7 @@ import {
   withValue,
 } from './interpretation';
 import { BrowserServer } from './lsp/browser-server';
-import { JsonRpc, REQUEST_CANCELLED, RpcError, openSocket } from './lsp/json-rpc';
+import { JsonRpc, REQUEST_CANCELLED, RpcError, RpcSocket } from './lsp/json-rpc';
 import {
   LspDiagnostic,
   LspDocumentSymbol,
@@ -40,7 +39,6 @@ import {
 } from './model';
 import { mainComponent, topLevelComponents } from './roots';
 import { Settings, toServerConfiguration } from './settings';
-import { readStored, writeStored } from './storage';
 
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 export type Analysis = 'check' | 'minimalCutSet' | 'realizability';
@@ -69,12 +67,17 @@ export interface TraceView {
   nodes: TraceNode[];
 }
 
+/** Starts the language server that runs Kind 2 in the page. Tests give a fake. */
+export const KIND2_SERVER = new InjectionToken<() => RpcSocket>('KIND2_SERVER', {
+  providedIn: 'root',
+  factory: () => () => new BrowserServer(),
+});
+
 /** The one document of the page, as the language server knows it. */
 const URI = 'inmemory://kind2/program.lus';
 const SYNC_DELAY_MS = 200;
 const MAX_RECONNECTS = 5;
 const MAX_LOG_LINES = 300;
-const ENGINE_KEY = 'kind2.engine';
 
 function toProblem(diagnostic: LspDiagnostic): Problem {
   const { start, end } = diagnostic.range;
@@ -91,20 +94,17 @@ function toProblem(diagnostic: LspDiagnostic): Problem {
 }
 
 /**
- * The connection to the Kind 2 language server, and everything it computes:
- * components, check results, traces, problems.
+ * Kind 2, and everything it computes: components, check results, traces,
+ * problems.
  *
- * This plays the role of `Kind2.ts` in the VS Code extension. The server is
- * reached through the WebSocket gateway of kind2-language-server.
+ * This plays the role of `Kind2.ts` in the VS Code extension. Kind 2 runs in
+ * this browser, in WebAssembly, behind a language server in the page
+ * (`BrowserServer`) that speaks the protocol of kind2-language-server.
  */
 @Injectable({ providedIn: 'root' })
 export class Kind2 {
-  private readonly environment = inject(KIND_ENVIRONMENT);
-  private readonly url = this.environment.lspUrl;
   private readonly settings = inject(Settings);
-
-  /** Where Kind 2 runs: the language server, or this browser (WebAssembly). */
-  readonly engine = signal<Engine>(readStored<Engine>(ENGINE_KEY) ?? this.environment.engine);
+  private readonly startServer = inject(KIND2_SERVER);
 
   readonly connection = signal<ConnectionState>('connecting');
   /** The nodes, functions, types and constants of the program, with their results. */
@@ -157,28 +157,13 @@ export class Kind2 {
   // Connection
   // ==========================================================================
 
-  /** Connects to the server and opens the program there. */
+  /** Starts Kind 2 and opens the program there. */
   start(text: string): void {
     this.text = text;
     void this.connect();
   }
 
-  /** Runs Kind 2 elsewhere: the program is opened there, and its results are computed again. */
-  setEngine(engine: Engine): void {
-    if (engine === this.engine()) {
-      return;
-    }
-    this.engine.set(engine);
-    writeStored(ENGINE_KEY, engine);
-    this.cancelAll();
-    // Not an outage: no attempts to reconnect to the previous one.
-    const rpc = this.rpc;
-    this.rpc = null;
-    rpc?.close();
-    this.reconnect();
-  }
-
-  /** Tries again after the connection was lost. */
+  /** Starts Kind 2 again after it stopped. */
   reconnect(): void {
     this.reconnects = 0;
     void this.connect();
@@ -188,19 +173,12 @@ export class Kind2 {
     clearTimeout(this.reconnectTimer);
     this.connection.set('connecting');
     try {
-      const engine = this.engine();
-      const rpc = new JsonRpc(
-        engine === 'browser' ? new BrowserServer() : await openSocket(this.url),
-      );
-      if (engine !== this.engine()) {
-        rpc.close();
-        return;
-      }
+      const rpc = new JsonRpc(this.startServer());
       this.listen(rpc);
       rpc.onClose = () => this.onDisconnected(rpc);
       await rpc.request('initialize', {
         processId: null,
-        clientInfo: { name: 'kind2-webclient' },
+        clientInfo: { name: 'kind2-webapp' },
         rootUri: null,
         capabilities: {
           workspace: { configuration: true },
@@ -432,7 +410,7 @@ export class Kind2 {
     const rpc = this.rpc;
     const component = this.component(name);
     if (!rpc || !component) {
-      this.notify('Not connected to the Kind 2 server.', 'error');
+      this.notify('Kind 2 is not running.', 'error');
       return;
     }
     const controller = new AbortController();
@@ -490,7 +468,7 @@ export class Kind2 {
       this.notify(
         this.connection() === 'connected'
           ? 'There is nothing to check in this program.'
-          : 'Not connected to the Kind 2 server.',
+          : 'Kind 2 is not running.',
         'error',
       );
       return;
@@ -579,7 +557,7 @@ export class Kind2 {
   async simulate(name: string, inputs: Record<string, unknown>[] = []): Promise<void> {
     const rpc = this.rpc;
     if (!rpc) {
-      this.traceError.set('Not connected to the Kind 2 server.');
+      this.traceError.set('Kind 2 is not running.');
       return;
     }
     this.traceBusy.set(true);
@@ -623,7 +601,7 @@ export class Kind2 {
       this.traceError.set(
         this.connection() === 'connected'
           ? 'There is no node to simulate in this program.'
-          : 'Not connected to the Kind 2 server.',
+          : 'Kind 2 is not running.',
       );
     }
   }

@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { KIND_ENVIRONMENT } from './config';
-import { Kind2 } from './kind2';
+import { KIND2_SERVER, Kind2 } from './kind2';
 import { WireInterpretation } from './lsp/protocol';
 import { componentStates } from './model';
 import { Settings } from './settings';
@@ -15,18 +14,14 @@ interface Sent {
   result?: unknown;
 }
 
-/** A WebSocket whose other end is the test, playing the language server. */
+/** A language server played by the test. */
 class FakeServer {
   static last: FakeServer;
   readonly sent: Sent[] = [];
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onclose: (() => void) | null = null;
   private listeners: Record<string, ((event: { data: unknown }) => void)[]> = {};
 
-  constructor(readonly url: string) {
+  constructor() {
     FakeServer.last = this;
-    queueMicrotask(() => this.onopen?.());
   }
   send(data: string): void {
     const message = JSON.parse(data) as Sent;
@@ -119,26 +114,21 @@ describe('Kind2', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('WebSocket', FakeServer);
     localStorage.clear();
     messages.length = 0;
     TestBed.configureTestingModule({
-      providers: [
-        { provide: KIND_ENVIRONMENT, useValue: { apiUrl: '/api/', lspUrl: 'ws://test/lsp' } },
-      ],
+      providers: [{ provide: KIND2_SERVER, useValue: () => new FakeServer() }],
     });
     kind2 = TestBed.inject(Kind2);
     kind2.notify = (text) => messages.push(text);
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
   it('connects, opens the program and lists its components', async () => {
     await connected();
-    expect(server.url).toBe('ws://test/lsp');
     expect(server.sentMethods().slice(0, 3)).toEqual([
       'initialize',
       'initialized',

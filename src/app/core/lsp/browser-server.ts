@@ -19,7 +19,12 @@ const INPUT = '/input.lus';
 const INPUTS = '/inputs.json';
 
 type Config = Record<string, unknown> & {
-  smt?: { check_sat_assume?: boolean; smt_solver?: string };
+  smt?: {
+    check_sat_assume?: boolean;
+    smt_solver?: string;
+    smt_qe_solver?: string;
+    smt_itp_solver?: string;
+  };
   ind?: { ind_print_cex?: boolean };
   ic3ia?: { max?: number };
   contracts?: { compositional?: boolean };
@@ -70,7 +75,17 @@ export function presetArgs(config: Config): string[] {
   const level = String(config['log_level'] ?? 'note').toUpperCase();
   if (LOG_LEVELS[level]) args.push(LOG_LEVELS[level]);
   args.push('--smt_solver', browserSolver(config.smt?.smt_solver));
+  // Kind 2 detects these when they are not given.
+  const qe = browserChoice(config.smt?.smt_qe_solver, ['cvc5', 'Z3']);
+  if (qe) args.push('--smt_qe_solver', qe);
+  const itp = browserChoice(config.smt?.smt_itp_solver, ['cvc5qe', 'Z3qe']);
+  if (itp) args.push('--smt_itp_solver', itp);
   return args;
+}
+
+/** The choice among those in the browser, whatever its case; undefined for detect or another. */
+function browserChoice(chosen: string | undefined, choices: string[]): string | undefined {
+  return choices.find((choice) => choice.toLowerCase() === chosen?.toLowerCase());
 }
 
 /**

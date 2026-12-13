@@ -41,7 +41,7 @@ import { IconName, Tone } from '../ui/state-icons';
     }
 
     <details>
-      <summary>Language server output ({{ kind2.serverLog().length }})</summary>
+      <summary>Kind 2 output ({{ kind2.serverLog().length }})</summary>
       <pre class="output">{{
         kind2.serverLog().join(
           '

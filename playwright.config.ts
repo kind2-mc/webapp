@@ -1,13 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * End-to-end tests. They need the web service: run `npm run backend` first.
+ * End-to-end tests. They need Kind 2 in WebAssembly in public/kind2/
+ * (scripts/build-kind2-wasm.sh).
  *
  *   npx playwright install chromium   # once
  *   npm run e2e
  *
  * To use the Chrome installed on the machine instead: `PW_CHANNEL=chrome npm run e2e`.
- * To test a deployed copy: `BASE_URL=http://localhost:8080/app/ npm run e2e`.
+ * To test a deployed copy: `BASE_URL=https://example.org/kind2/ npm run e2e`.
  */
 const deployed = process.env['BASE_URL'];
 

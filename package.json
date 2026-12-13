@@ -1,12 +1,11 @@
 {
-  "name": "kind2-webclient",
+  "name": "kind2-webapp",
   "version": "2.0.0",
-  "description": "Web client for the Kind 2 model checker",
-  "repository": "https://github.com/kind2-mc/kind2-webclient",
+  "description": "The Kind 2 model checker in a web page, running in the browser",
+  "repository": "https://github.com/kind2-mc/kind2-webapp",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "backend": "scripts/backend.sh",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",

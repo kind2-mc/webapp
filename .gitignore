@@ -43,9 +43,6 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
-# Local web service downloaded by scripts/backend.sh
-/.backend
-
 # Playwright
 /test-results
 /playwright-report

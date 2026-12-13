@@ -1,8 +1,9 @@
 /**
- * JSON-RPC 2.0 over a WebSocket, one message per frame: what the Kind 2
- * language server gateway speaks.
+ * JSON-RPC 2.0, one message per frame, as the Kind 2 language server speaks
+ * it. The other end is `BrowserServer`, which has the interface of a
+ * WebSocket.
  *
- *   const rpc = new JsonRpc(await openSocket('wss://host/app/lsp'));
+ *   const rpc = new JsonRpc(new BrowserServer());
  *   const result = await rpc.request('initialize', { ... });
  */
 
@@ -21,7 +22,7 @@ export class RpcError extends Error {
   }
 }
 
-/** The part of a WebSocket that is used here, so that tests can fake it. */
+/** The part of a WebSocket that is used here, as `BrowserServer` and the tests provide it. */
 export interface RpcSocket {
   send(data: string): void;
   close(): void;
@@ -156,25 +157,4 @@ export class JsonRpc {
     this.pending.clear();
     this.onClose();
   }
-}
-
-/** Opens a WebSocket, or rejects with a message fit for display. */
-export function openSocket(url: string, timeoutMs = 15_000): Promise<WebSocket> {
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url);
-    const fail = () => {
-      clearTimeout(timer);
-      socket.onopen = socket.onerror = socket.onclose = null;
-      socket.close();
-      reject(new Error(`Could not connect to the Kind 2 server at ${url}`));
-    };
-    const timer = setTimeout(fail, timeoutMs);
-    socket.onerror = fail;
-    socket.onclose = fail;
-    socket.onopen = () => {
-      clearTimeout(timer);
-      socket.onopen = socket.onerror = socket.onclose = null;
-      resolve(socket);
-    };
-  });
 }

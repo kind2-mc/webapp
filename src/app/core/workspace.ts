@@ -1,8 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 
-import { KindApi, describeHttpError } from './kind-api';
+import { Examples, describeHttpError } from './examples';
 import { Kind2 } from './kind2';
 import { Action, KAnalysis, KComponent, KProperty } from './model';
+import { PROGRAM_PREFIX, programFromFragment, programToFragment } from './share-link';
 import { readStored, writeStored } from './storage';
 
 export type PanelTab = 'results' | 'simulation' | 'log' | 'settings';
@@ -30,7 +31,7 @@ function currentFragment(): string {
 /** The program being edited, and what the page does with it. */
 @Injectable({ providedIn: 'root' })
 export class Workspace {
-  private readonly api = inject(KindApi);
+  private readonly exampleFiles = inject(Examples);
   readonly kind2 = inject(Kind2);
 
   // --- Document -------------------------------------------------------------
@@ -55,7 +56,7 @@ export class Workspace {
   // Start-up and URL
   // ==========================================================================
 
-  /** Connects to the servers, loads what the URL points to, and follows URL changes. */
+  /** Starts Kind 2, loads what the URL points to, and follows URL changes. */
   start(): void {
     this.kind2.notify = (text, kind) => this.notify(text, kind);
     this.kind2.start(this.code());
@@ -65,9 +66,9 @@ export class Workspace {
   }
 
   /**
-   * URL fragments, unchanged from the previous client:
+   * URL fragments:
    *   #examples/StopwatchSpec   an example
-   *   #temp_1b2c...             a program saved on the server
+   *   #program/S0ksSs0r...      a program, in the link itself (share-link.ts)
    */
   private async openFromLocation(restoreDraft: boolean): Promise<void> {
     const origin = currentFragment();
@@ -80,21 +81,33 @@ export class Workspace {
       return;
     }
     if (origin.startsWith(EXAMPLE_PREFIX)) {
-      await this.fetchDocument(origin.slice(EXAMPLE_PREFIX.length), true);
+      await this.fetchExample(origin.slice(EXAMPLE_PREFIX.length));
+    } else if (origin.startsWith(PROGRAM_PREFIX)) {
+      try {
+        this.setDocument(await programFromFragment(origin), 'shared.lus');
+        this.activeExample.set(null);
+      } catch {
+        this.notify(
+          'This link does not hold a whole program. It may have been cut short.',
+          'error',
+        );
+      }
     } else if (origin !== '') {
-      await this.fetchDocument(origin, false);
+      this.notify(
+        'This link is from the previous web client, which kept shared programs on its server. ' +
+          'Ask for a new link.',
+        'error',
+      );
     }
   }
 
-  private async fetchDocument(name: string, isExample: boolean): Promise<void> {
+  private async fetchExample(name: string): Promise<void> {
     this.loadingDocument.set(true);
     try {
-      const code = isExample ? await this.api.example(name) : await this.api.job(name);
-      this.setDocument(code, isExample ? `${name}.lus` : 'shared.lus');
-      this.activeExample.set(isExample ? name : null);
+      this.setDocument(await this.exampleFiles.code(name), `${name}.lus`);
+      this.activeExample.set(name);
     } catch (error) {
-      const what = isExample ? `example "${name}"` : 'saved program';
-      this.notify(`Could not open the ${what}: ${describeHttpError(error).message}`, 'error');
+      this.notify(`Could not open the example "${name}": ${describeHttpError(error)}`, 'error');
     } finally {
       this.loadingDocument.set(false);
     }
@@ -140,7 +153,7 @@ export class Workspace {
 
   async openExample(name: string): Promise<void> {
     this.setFragment(EXAMPLE_PREFIX + name);
-    await this.fetchDocument(name, true);
+    await this.fetchExample(name);
     this.saveDraft();
   }
 
@@ -165,7 +178,7 @@ export class Workspace {
     URL.revokeObjectURL(url);
   }
 
-  /** Saves the program on the server and copies a link to it. */
+  /** Puts the program in the address of the page and copies it. */
   async share(): Promise<void> {
     const code = this.code();
     if (code.trim() === '') {
@@ -173,25 +186,24 @@ export class Workspace {
       return;
     }
     try {
-      // A new id per link, so that a link always shows the program it was made for.
-      const id = await this.api.saveJob(null, code);
-      this.setFragment(id);
-      const url = window.location.href;
-      try {
-        await navigator.clipboard.writeText(url);
-        this.notify('Link copied. The server keeps shared programs for a few days.', 'info');
-      } catch {
-        this.notify('Saved. Copy the link from the address bar to share it.', 'info');
-      }
-    } catch (error) {
-      this.notify(`Could not save the program: ${describeHttpError(error).message}`, 'error');
+      this.setFragment(await programToFragment(code));
+    } catch {
+      this.notify('Could not make a link: this browser cannot compress the program.', 'error');
+      return;
+    }
+    this.activeExample.set(null);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      this.notify('Link copied. It holds the program itself: nothing is stored anywhere.', 'info');
+    } catch {
+      this.notify('Copy the link from the address bar to share the program.', 'info');
     }
   }
 
   private async loadExamples(): Promise<void> {
     this.examplesStatus.set('loading');
     try {
-      const names = await this.api.examples();
+      const names = await this.exampleFiles.names();
       this.examples.set(
         names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })),
       );

@@ -41,10 +41,6 @@ async function check(page: Page): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
-  // KIND2_ENGINE=browser: Kind 2 in WebAssembly instead of the server (public/kind2/)
-  if (process.env['KIND2_ENGINE'] === 'browser') {
-    await page.addInitScript(() => localStorage.setItem('kind2.engine', '"browser"'));
-  }
   await page.goto('./');
   await expect(lines(page)).toBeVisible();
   await expect(page.locator('.statusbar .server')).toContainText('Kind 2');
@@ -357,7 +353,7 @@ test.describe('programs', () => {
     } else {
       await page.getByRole('button', { name: 'Copy a link to this program' }).click();
     }
-    await expect(page).toHaveURL(/#temp_/);
+    await expect(page).toHaveURL(/#program\//);
     const link = page.url();
 
     // Someone else opens the link: no draft in their browser.
@@ -365,6 +361,11 @@ test.describe('programs', () => {
     await page.goto('about:blank');
     await page.goto(link);
     await expect(lines(page)).toContainText('node True');
+  });
+
+  test('explains that a link of the previous client no longer works', async ({ page }) => {
+    await page.goto('./#temp_1b2c3d');
+    await expect(page.getByText('This link is from the previous web client')).toBeVisible();
   });
 
   test('keeps the program across a reload', async ({ page }) => {
