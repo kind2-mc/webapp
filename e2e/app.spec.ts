@@ -384,3 +384,37 @@ test.describe('programs', () => {
     expect(overflows).toBe(false);
   });
 });
+
+test.describe('licenses', () => {
+  test('links to the licenses of everything the app ships', async ({ page, request, isMobile }) => {
+    if (isMobile) {
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Licenses' })).toHaveAttribute(
+        'href',
+        'licenses.html',
+      );
+    } else {
+      await expect(page.getByRole('link', { name: 'Licenses' })).toHaveAttribute(
+        'href',
+        'licenses.html',
+      );
+    }
+
+    await page.goto('licenses.html');
+    await expect(page.getByRole('heading', { name: 'Licenses' })).toBeVisible();
+    const hrefs = await page
+      .locator('table a')
+      .evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href));
+    // The licenses of the WebAssembly files, made by scripts/build-kind2-wasm.sh.
+    // 3rdpartylicenses.txt is made by `npm run build`, so only a deployed copy has it.
+    const local = hrefs.filter(
+      (href) =>
+        href.startsWith(new URL('kind2/licenses/', page.url()).href) ||
+        (process.env['BASE_URL'] !== undefined && href.endsWith('/3rdpartylicenses.txt')),
+    );
+    expect(local.length).toBeGreaterThan(20);
+    for (const href of local) {
+      expect((await request.get(href)).status(), href).toBe(200);
+    }
+  });
+});

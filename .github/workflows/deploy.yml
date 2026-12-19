@@ -1,0 +1,99 @@
+# Builds the app, with Kind 2, cvc5 and Z3 in WebAssembly, tests it, and
+# publishes it on GitHub Pages from main.
+#
+# Building Kind 2, cvc5 and Z3 from source takes one to two hours. What it
+# makes, public/kind2/, is cached by the inputs of the build, so a run
+# builds them again only when the build script, its patches or wrappers
+# change (which includes the versions of Kind 2, cvc5 and Z3 it pins).
+
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore Kind 2 in WebAssembly
+        id: kind2
+        uses: actions/cache/restore@v6
+        with:
+          path: public/kind2
+          key: kind2-wasm-${{ hashFiles('scripts/build-kind2-wasm.sh', 'scripts/kind2-wasm/*.cpp', 'scripts/kind2-wasm/*.patch', 'scripts/kind2-wasm/patch-loader.py', 'scripts/kind2-wasm/worker.js') }}
+
+      - name: Install opam
+        if: steps.kind2.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y opam
+          opam init --bare --disable-sandboxing --yes
+
+      - name: Build Kind 2, cvc5 and Z3 in WebAssembly
+        if: steps.kind2.outputs.cache-hit != 'true'
+        run: scripts/build-kind2-wasm.sh
+
+      # Saved now rather than at the end of the job, so that a test that
+      # fails later does not throw the build away
+      - name: Save Kind 2 in WebAssembly
+        if: steps.kind2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: public/kind2
+          key: ${{ steps.kind2.outputs.cache-primary-key }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npx ng test --watch=false
+
+      - name: End-to-end tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Keep the traces of failed end-to-end tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore
+
+      - run: npm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/kind2-webapp/browser
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

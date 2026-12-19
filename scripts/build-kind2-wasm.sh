@@ -6,6 +6,7 @@
 #   kind2-cvc5.js  .wasm      cvc5, as a library that takes SMT-LIB text (kind2-wasm/cvc5-text.cpp)
 #   kind2-z3.js  .wasm        Z3, the same way (kind2-wasm/z3-text.cpp)
 #   worker.js                 runs Kind 2 once in a Web Worker (kind2-wasm/worker.js)
+#   licenses/                 the licenses of what the .wasm files are made of
 #   versions.json             what was built, and a hash of it for the page
 #
 #   scripts/build-kind2-wasm.sh
@@ -188,6 +189,50 @@ kind2() {
   cp "$HERE/worker.js" "$OUT/worker.js"
 }
 
+# The licenses of what the .wasm files are made of, which a copy of them
+# must come with: public/licenses.html lists them
+licenses() {
+  step "Licenses"
+  local dir="$OUT/licenses" deps="$SRC/cvc5/build-wasm/deps/src"
+  local emscripten="$CACHE/emsdk/upstream/emscripten"
+  local opam_prefix
+  opam_prefix=$(opam var --switch="$SWITCH" prefix)
+  rm -rf "$dir"
+  # what to copy, then where: a license that is missing stops the build
+  local files=(
+    "$SRC/kind2/LICENSE.md" kind2/LICENSE.md
+    "$SRC/cvc5/COPYING" cvc5/COPYING
+    "$SRC/cvc5/licenses/lgpl-3.0.txt" cvc5/lgpl-3.0.txt
+    "$SRC/cvc5/licenses/gpl-3.0.txt" cvc5/gpl-3.0.txt
+    "$SRC/cvc5/licenses/minisat-LICENSE" cvc5/minisat-LICENSE
+    "$deps/CaDiCaL-EP/LICENSE" cadical/LICENSE
+    "$deps/SymFPU-EP/LICENSE" symfpu/LICENSE
+    "$deps/SymFPU-EP/LICENSE-BSD" symfpu/LICENSE-BSD
+    "$deps/Poly-EP/LICENCE" libpoly/LICENCE
+    "$deps/GMP-EP/COPYING.LESSERv3" gmp/COPYING.LESSERv3
+    "$deps/GMP-EP/COPYINGv3" gmp/COPYINGv3
+    "$deps/MPFR-EP/COPYING.LESSER" mpfr/COPYING.LESSER
+    "$deps/MPFR-EP/COPYING" mpfr/COPYING
+    "$SRC/z3/LICENSE.txt" z3/LICENSE.txt
+    "$emscripten/LICENSE" emscripten/LICENSE
+    "$emscripten/system/lib/libc/musl/COPYRIGHT" musl/COPYRIGHT
+    "$emscripten/system/lib/libcxx/LICENSE.TXT" libcxx/LICENSE.TXT
+    "$opam_prefix/doc/ocaml/LICENSE" ocaml/LICENSE
+    "$opam_prefix/doc/js_of_ocaml/LICENSE" js_of_ocaml/LICENSE
+    "$opam_prefix/doc/wasm_of_ocaml-compiler/LICENSE" wasm_of_ocaml/LICENSE
+    "$opam_prefix/doc/yojson/LICENSE.md" yojson/LICENSE.md
+    "$opam_prefix/doc/menhirLib/LICENSE" menhirLib/LICENSE
+    "$opam_prefix/doc/dune-build-info/LICENSE.md" dune-build-info/LICENSE.md
+    "$(ls -d "$opam_prefix"/.opam-switch/sources/num.*/LICENSE | head -1)" num/LICENSE
+  )
+  local i
+  for ((i = 0; i < ${#files[@]}; i += 2)); do
+    [ -f "${files[i]}" ] || die "license not found: ${files[i]}"
+    mkdir -p "$dir/$(dirname "${files[i + 1]}")"
+    cp "${files[i]}" "$dir/${files[i + 1]}"
+  done
+}
+
 versions() {
   # The build: a hash of the files, which the page puts in their URLs
   local build
@@ -208,5 +253,6 @@ ocaml
 cvc5
 z3
 kind2
+licenses
 versions
 ls -l "$OUT"

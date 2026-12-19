@@ -356,6 +356,15 @@
   font: inherit;
 }
 
+.licenses {
+  color: inherit;
+  text-decoration: none;
+}
+
+.licenses:hover {
+  text-decoration: underline;
+}
+
 .server.offline {
   color: var(--failed);
   font-weight: 600;
@@ -454,7 +463,9 @@
     padding: 0 10px;
   }
 
-  .position {
+  /* The licenses are in the "more" menu. */
+  .position,
+  .licenses {
     display: none;
   }
 

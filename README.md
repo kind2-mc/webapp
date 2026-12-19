@@ -1,6 +1,7 @@
-# kind2-webapp
+# Kind 2 web app
 
-The [Kind 2](https://kind2-mc.github.io/kind2/) model checker in a web page.
+The [Kind 2](https://kind2-mc.github.io/kind2/) model checker in a web page,
+at <https://kind2-mc.github.io/webapp/>.
 It does what the
 [Kind 2 extension for VS Code](https://github.com/kind2-mc/vscode-kind2) does
 (check, simulate and explain each node of a Lustre program), and Kind 2 runs
@@ -82,6 +83,15 @@ On the 1,329 programs, with a timeout of 30 s, 1,320 get the same result with
 cvc5 1.5.0 and 1,324 with Z3 5.5.0. The others run out of time in WebAssembly.
 
 ## Deploy
+
+Each push to `main` publishes the app at <https://kind2-mc.github.io/webapp/>
+(`.github/workflows/deploy.yml`): the workflow builds Kind 2, cvc5 and Z3 in
+WebAssembly, runs the unit and end-to-end tests, builds the app, and deploys
+it to GitHub Pages. The WebAssembly build takes one to two hours; it is cached
+by the inputs of `scripts/build-kind2-wasm.sh`, so it runs again only when
+they change. A pull request runs the same build and tests, without deploying.
+
+To host it elsewhere:
 
 ```sh
 scripts/build-kind2-wasm.sh
@@ -168,3 +178,25 @@ DOMPurify 3.4.17. The latest stable release, 0.57.0, bundles 3.4.15, which
 ```sh
 npm install --save-exact monaco-editor@latest && npm audit
 ```
+
+## License
+
+[Apache-2.0](LICENSE). The examples in `public/examples/` come from
+kind2-webservices, under the same license.
+
+The site built from it also includes, each under its own license:
+
+| Part | License |
+| --- | --- |
+| [Kind 2](https://github.com/kind2-mc/kind2) | Apache-2.0 |
+| [cvc5](https://github.com/cvc5/cvc5), with CaDiCaL | BSD-3-Clause, MIT |
+| GMP, MPFR and libpoly, linked into cvc5 | LGPL-3.0 |
+| [Z3](https://github.com/Z3Prover/z3) | MIT |
+| Angular, Monaco | MIT |
+
+The site lists them, with their texts, in `licenses.html` (linked from the
+status bar, and from the menu on phones): `scripts/build-kind2-wasm.sh` copies
+the license texts into `public/kind2/licenses/`, and `npm run build` copies
+those of the npm packages, collected by Angular, to `3rdpartylicenses.txt`. The
+build script rebuilds all of them from source, with the changes made to cvc5
+and Z3 (`scripts/kind2-wasm/`).

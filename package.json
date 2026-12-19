@@ -2,11 +2,12 @@
   "name": "kind2-webapp",
   "version": "1.0.0",
   "description": "The Kind 2 model checker in a web page, running in the browser",
-  "repository": "https://github.com/kind2-mc/kind2-webapp",
+  "repository": "https://github.com/kind2-mc/webapp",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "postbuild": "node -e \"require('fs').copyFileSync('dist/kind2-webapp/3rdpartylicenses.txt', 'dist/kind2-webapp/browser/3rdpartylicenses.txt')\"",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "e2e": "playwright test"

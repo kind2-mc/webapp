@@ -1,3 +1,6 @@
+Changes to Z3, under Z3's MIT license (public/kind2/licenses/z3/LICENSE.txt
+once built). See scripts/build-kind2-wasm.sh for what they fix.
+
 diff -ru a/src/api/api_parsers.cpp b/src/api/api_parsers.cpp
 --- a/src/api/api_parsers.cpp
 +++ b/src/api/api_parsers.cpp

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Licenses · Kind 2 web app</title>
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        max-width: 52rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 0.4rem 0.6rem;
+        border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+      }
+      td a + a::before {
+        content: ' · ';
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="./">← Back to the app</a></p>
+
+    <h1>Licenses</h1>
+
+    <p>
+      The Kind 2 web app is under the
+      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. Its source is at
+      <a href="https://github.com/kind2-mc/webapp">github.com/kind2-mc/webapp</a>.
+    </p>
+
+    <p>
+      It runs Kind 2 and the SMT solvers cvc5 and Z3 in your browser, compiled to WebAssembly
+      (<code>kind2/*.wasm</code>). These files include the software below, each under its own
+      license.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Software</th>
+          <th>License</th>
+          <th>Texts</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><a href="https://github.com/kind2-mc/kind2">Kind 2</a></td>
+          <td>Apache-2.0</td>
+          <td><a href="kind2/licenses/kind2/LICENSE.md">LICENSE.md</a></td>
+        </tr>
+        <tr>
+          <td>
+            OCaml standard library and runtime, js_of_ocaml and wasm_of_ocaml runtimes, Num,
+            MenhirLib (in Kind 2)
+          </td>
+          <td>LGPL-2.1 or LGPL-2.0, with an exception for static linking</td>
+          <td>
+            <a href="kind2/licenses/ocaml/LICENSE">OCaml</a>
+            <a href="kind2/licenses/js_of_ocaml/LICENSE">js_of_ocaml</a>
+            <a href="kind2/licenses/wasm_of_ocaml/LICENSE">wasm_of_ocaml</a>
+            <a href="kind2/licenses/num/LICENSE">Num</a>
+            <a href="kind2/licenses/menhirLib/LICENSE">MenhirLib</a>
+          </td>
+        </tr>
+        <tr>
+          <td>Yojson, dune-build-info (in Kind 2)</td>
+          <td>BSD-3-Clause, MIT</td>
+          <td>
+            <a href="kind2/licenses/yojson/LICENSE.md">Yojson</a>
+            <a href="kind2/licenses/dune-build-info/LICENSE.md">dune-build-info</a>
+          </td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/cvc5/cvc5">cvc5</a>, with MiniSat code</td>
+          <td>BSD-3-Clause, MIT</td>
+          <td>
+            <a href="kind2/licenses/cvc5/COPYING">COPYING</a>
+            <a href="kind2/licenses/cvc5/minisat-LICENSE">MiniSat</a>
+          </td>
+        </tr>
+        <tr>
+          <td>CaDiCaL, SymFPU (in cvc5)</td>
+          <td>MIT, BSD-3-Clause</td>
+          <td>
+            <a href="kind2/licenses/cadical/LICENSE">CaDiCaL</a>
+            <a href="kind2/licenses/symfpu/LICENSE">SymFPU</a>
+            <a href="kind2/licenses/symfpu/LICENSE-BSD">SymFPU (BSD)</a>
+          </td>
+        </tr>
+        <tr>
+          <td>GMP, MPFR, LibPoly (in cvc5)</td>
+          <td>LGPL-3.0</td>
+          <td>
+            <a href="kind2/licenses/gmp/COPYING.LESSERv3">GMP</a>
+            <a href="kind2/licenses/mpfr/COPYING.LESSER">MPFR</a>
+            <a href="kind2/licenses/libpoly/LICENCE">LibPoly</a>
+            <a href="kind2/licenses/cvc5/gpl-3.0.txt">GPL-3.0, which they refer to</a>
+          </td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/Z3Prover/z3">Z3</a>, with changes</td>
+          <td>MIT</td>
+          <td><a href="kind2/licenses/z3/LICENSE.txt">LICENSE.txt</a></td>
+        </tr>
+        <tr>
+          <td>Emscripten runtime, musl, libc++ (in cvc5 and Z3)</td>
+          <td>MIT or NCSA, MIT, Apache-2.0 with LLVM exceptions</td>
+          <td>
+            <a href="kind2/licenses/emscripten/LICENSE">Emscripten</a>
+            <a href="kind2/licenses/musl/COPYRIGHT">musl</a>
+            <a href="kind2/licenses/libcxx/LICENSE.TXT">libc++</a>
+          </td>
+        </tr>
+        <tr>
+          <td>Angular, Monaco, and the other libraries of the page</td>
+          <td>MIT and others</td>
+          <td><a href="3rdpartylicenses.txt">3rdpartylicenses.txt</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Rebuilding with other versions</h2>
+
+    <p>
+      GMP, MPFR and LibPoly are linked into the cvc5 WebAssembly file. To use a modified version of
+      one of them, rebuild the app from its source with
+      <code>scripts/build-kind2-wasm.sh</code>: it downloads and builds Kind 2, cvc5, Z3 and their
+      libraries from source, applies the changes made to cvc5's build and to Z3
+      (<code>scripts/kind2-wasm/</code>), and links them. The source of each library is that of its
+      project, at the version the script names.
+    </p>
+  </body>
+</html>

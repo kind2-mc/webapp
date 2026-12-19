@@ -138,6 +138,9 @@
           >
             <i class="codicon codicon-book" aria-hidden="true"></i> Kind 2 documentation
           </a>
+          <a role="menuitem" href="licenses.html" target="_blank" rel="noopener">
+            <i class="codicon codicon-law" aria-hidden="true"></i> Licenses
+          </a>
         </div>
       }
     </div>
@@ -277,6 +280,7 @@
     </span>
     <span class="spacer"></span>
     <span class="position">Ln {{ cursor().line }}, Col {{ cursor().column }}</span>
+    <a class="licenses" href="licenses.html" target="_blank" rel="noopener">Licenses</a>
     @switch (kind2.connection()) {
       @case ('connected') {
         <span class="server" title="Kind 2 runs in your browser, in WebAssembly, with cvc5 or Z3">
