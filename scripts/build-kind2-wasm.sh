@@ -17,8 +17,7 @@
 # the same worker, and runs its engines as fibers that take turns.
 #
 # KIND2_REPO and KIND2_COMMIT choose the Kind 2 to build. The default is
-# a commit of the wasm branch of kind2-mc/kind2, which has the WebAssembly
-# build until it is merged into main.
+# a commit of the main branch of kind2-mc/kind2.
 #
 # Needs: git, curl, make, cmake, python3, and opam (https://opam.ocaml.org).
 # Installs into .cache/: the opam switch kind2-wasm (OCaml, wasm_of_ocaml) and
@@ -33,7 +32,7 @@ SRC="$CACHE/src"
 OUT="$ROOT/public/kind2"
 
 KIND2_REPO=${KIND2_REPO:-https://github.com/kind2-mc/kind2.git}
-KIND2_COMMIT=${KIND2_COMMIT:-b93be33d644d8543f226ced9d1ff6201c76d794d}
+KIND2_COMMIT=${KIND2_COMMIT:-105cefee7a981d0fb5d20841b6ef2ac19f304d1d}
 CVC5_VERSION=1.5.0
 Z3_VERSION=5.5.0
 OCAML_VERSION=5.5.2

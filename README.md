@@ -33,8 +33,8 @@ BASE_URL=https://example.org/kind2/ npm run e2e       # test a deployed copy
 ## Kind 2 in WebAssembly
 
 `scripts/build-kind2-wasm.sh` builds Kind 2, cvc5 and Z3 for WebAssembly into
-`public/kind2/`, from source, from the `wasm` branch of
-[kind2-mc/kind2](https://github.com/kind2-mc/kind2/tree/wasm). It needs [opam](https://opam.ocaml.org); it
+`public/kind2/`, from source, from a commit of
+[kind2-mc/kind2](https://github.com/kind2-mc/kind2). It needs [opam](https://opam.ocaml.org); it
 installs OCaml, wasm_of_ocaml and Emscripten into `.cache/`. The first build
 takes about an hour.
 
