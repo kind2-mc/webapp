@@ -13,10 +13,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Kind 2 starts it this way when its examples change
   workflow_dispatch:
-  # Kind 2 sends it when its examples change
-  repository_dispatch:
-    types: [kind2-examples]
 
 permissions:
   contents: read
