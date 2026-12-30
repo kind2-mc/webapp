@@ -104,7 +104,7 @@ export class Workspace {
   private async fetchExample(name: string): Promise<void> {
     this.loadingDocument.set(true);
     try {
-      this.setDocument(await this.exampleFiles.code(name), `${name}.lus`);
+      this.setDocument(await this.exampleFiles.code(name), `${name}.luce`);
       this.activeExample.set(name);
     } catch (error) {
       this.notify(`Could not open the example "${name}": ${describeHttpError(error)}`, 'error');
