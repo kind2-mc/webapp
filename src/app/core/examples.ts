@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-/** Next to the page: public/examples/. */
+/** Next to the page: public/examples/, fetched from Kind 2 (scripts/fetch-examples.sh). */
 const BASE = 'examples/';
 
 /** Why a file of the app could not be read, fit for display. */
@@ -17,7 +17,7 @@ export function describeHttpError(error: unknown): string {
 
 /**
  * The example programs, shipped with the app: `index.json` lists their names,
- * and `<name>.lus` is each one. They are asked of the server each time
+ * and `<name>.luce` is each one. They are asked of the server each time
  * (`no-cache`: unchanged, it answers in a few bytes), so that a browser does
  * not show those of an older version of the app from its cache.
  */
@@ -31,7 +31,7 @@ export class Examples {
 
   async code(name: string): Promise<string> {
     return firstValueFrom(
-      this.http.get(BASE + encodeURIComponent(name) + '.lus', {
+      this.http.get(BASE + encodeURIComponent(name) + '.luce', {
         responseType: 'text',
         cache: 'no-cache',
       }),

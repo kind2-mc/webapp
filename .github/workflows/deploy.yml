@@ -1,5 +1,6 @@
 # Builds the app, with Kind 2, cvc5 and Z3 in WebAssembly, tests it, and
-# publishes it on GitHub Pages from main.
+# publishes it on GitHub Pages from main. The examples are those of Kind 2
+# (examples/webapp/), fetched at each run; Kind 2 starts a run when they change.
 #
 # Building Kind 2, cvc5 and Z3 from source takes one to two hours. What it
 # makes, public/kind2/, is cached by the inputs of the build, so a run
@@ -13,6 +14,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Kind 2 sends it when its examples change
+  repository_dispatch:
+    types: [kind2-examples]
 
 permissions:
   contents: read
@@ -61,6 +65,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Fetch the examples from Kind 2
+        run: scripts/fetch-examples.sh
 
       - name: Unit tests
         run: npx ng test --watch=false

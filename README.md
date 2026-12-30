@@ -14,6 +14,7 @@ Built with Angular 22 and Monaco, the editor of VS Code.
 
 ```sh
 npm install
+scripts/fetch-examples.sh       # the examples, from Kind 2
 scripts/build-kind2-wasm.sh    # once: Kind 2, cvc5 and Z3 into public/kind2/ (see below)
 npm start                      # http://localhost:4200/
 ```
@@ -105,8 +106,11 @@ of it.
 
 ## Examples and links
 
-The examples are files of the app, in `public/examples/`: one `<Name>.lus`
-each, and their names in `index.json`. To add one, add both.
+The examples live in `examples/webapp/` of [Kind 2](https://github.com/kind2-mc/kind2),
+one `<Name>.luce` each. `scripts/fetch-examples.sh` copies them to
+`public/examples/` and writes their names to `index.json`; the workflow runs it at
+each build, and Kind 2 triggers a build when they change. Run it once to work
+locally. To add an example, add it to Kind 2.
 
 ```
 https://example.org/kind2/#examples/StopwatchSpec    an example
@@ -158,7 +162,7 @@ src/app/core/        state and logic
 src/app/editor/      the Monaco editor, Lustre highlighting, code lenses
 src/app/panels/      examples, properties, simulation, log, settings
 src/app/ui/          result icons
-public/examples/     the examples
+public/examples/     the examples (fetched, not in git)
 e2e/                 end-to-end tests
 scripts/             the build of Kind 2 for WebAssembly
 ```
@@ -181,7 +185,7 @@ npm install --save-exact monaco-editor@latest && npm audit
 
 ## License
 
-[Apache-2.0](LICENSE). The examples in `public/examples/` come from
+[Apache-2.0](LICENSE). The examples, fetched from Kind 2, come from
 kind2-webservices, under the same license.
 
 The site built from it also includes, each under its own license:

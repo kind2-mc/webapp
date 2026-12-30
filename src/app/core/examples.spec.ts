@@ -24,7 +24,7 @@ describe('Examples', () => {
     expect(await names).toEqual(['Abs', 'Car']);
 
     const code = examples.code('Abs');
-    http.expectOne('examples/Abs.lus').flush('node abs() returns (); let tel');
+    http.expectOne('examples/Abs.luce').flush('node abs() returns (); let tel');
     expect(await code).toContain('node abs');
   });
 
